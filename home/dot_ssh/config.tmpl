@@ -1,65 +1,22 @@
 Host *
-    ControlMaster auto
-    ControlPath ~/.ssh/control-%h-%p-%r
-    ControlPersist yes
-    LogLevel ERROR
-    Port 22
-    StrictHostKeyChecking ask
-    UserKnownHostsFile ~/.ssh/known_hosts
+  ControlMaster auto
+  ControlPath ~/.ssh/control-%h-%p-%r
+  ControlPersist yes
+  LogLevel ERROR
+  Port 22
+  StrictHostKeyChecking ask
+  UserKnownHostsFile ~/.ssh/known_hosts
+  AddKeysToAgent yes
 {{- if eq .chezmoi.os "darwin" }}
-    AddKeysToAgent yes
-    UseKeychain yes
+  UseKeychain yes
 {{- end }}
 
-{{ template "sh_profile" . }}
+{{ template "ssh/github" .accounts.github }}
 
-Host github.com
-{{- if eq .chezmoi.os "linux" }}
-    AddKeysToAgent yes
-    UseKeychain yes
-{{- end }}
-    IdentityFile ~/.ssh/github.pem
-    IgnoreUnknown yes
+{{ if eq .hostname "macbook-air-m2" }}
+{{ template "ssh/mpcdf" .accounts.mpcdf }}
 
-{{- if eq .chezmoi.os "darwin" }}
-Host logan-1 meerkatze
-    User silvers
-    HostName %h.in.mpiib-berlin.mpg.de
-    IdentityFile ~/.ssh/mpiib.pem
+{{ template "ssh/mpiib" .accounts.mpiib }}
 
-Host gate gate1 gate2 raven raven01i raven02i raven03i raven04i viper viper01i viper02i viper03i viper04i
-    User thosi
-    HostName %h.mpcdf.mpg.de
-    GSSAPIAuthentication yes
-    GSSAPIDelegateCredentials yes
-
-Host raven raven01i raven02i raven03i raven04i viper viper01i viper02i viper03i viper04i
-    ProxyJump gate1
-
-# Correctly resolve short names of gateway machines and HPC nodes
-Match originalhost gate*,raven*,viper*
-    CanonicalDomains mpcdf.mpg.de
-    CanonicalizeFallbackLocal no
-    CanonicalizeHostname yes
-
-# Keep a tunnel open for the day when accessing the gate machines
-Match canonical host gate*
-    User thosi
-    Compression yes
-    ServerAliveInterval 120
-
-# Keep a tunnel open for the day when accessing the HPC nodes
-Match canonical host raven*,viper*
-    User thosi
-    Compression yes
-    ProxyJump gate1
-
-Host geniux bohemianrhapsody likearollingstone godsavethequeen sympathyforthedevil folsomprisonblues elcattivo holidayincambodia
-    User silvers
-    HostName %h.molgen.mpg.de
-    IdentitiesOnly yes
-    IdentityFile ~/.ssh/id_rsa
-
-Host bohemianrhapsody likearollingstone godsavethequeen sympathyforthedevil folsomprisonblues elcattivo holidayincambodia
-    ProxyJump geniux
-{{- end }}
+{{ template "ssh/mpimg" .accounts.mpimg }}
+{{ end }}

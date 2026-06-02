@@ -1,73 +1,80 @@
 version: '3'
 
-includes:
-  utils: { internal: true, taskfile: ./taskfiles/Utils.yml }
-
 vars:
-  DOTFILES_REPO: https://github.com/t-silvers/dotfiles.git
+  GITHUB_DOTFILES_REPO: dotfiles
+  GITHUB_USERNAME:
+    sh: git config get user.name
+  
+  CHEZMOI_SOURCE_DIR:
+    sh: env SMOKE=1 chezmoi execute-template '{{ .chezmoi.sourceDir }}'
+  
+  # Clarifies how dev structure corresponds to chezmoi 
+  # terminology for "local repo" and "remote repo"
+  DEV_REPO_DIR: '{{.TASKFILE_DIR}}'
+  LOCAL_REPO_DIR:
+    '{{(.CHEZMOI_SOURCE_DIR | default "{{.HOME}}/.local/share/chezmoi/home") | dir}}'
+  REMOTE_REPO: '{{.GITHUB_DOTFILES_REPO | default "dotfiles"}}'
 
 tasks:
-  # TODO: Support this?
-  edit:
-
-  init:
-    desc: Set up local dotfiles from source repo
-    summary: |
-      Set up local dotfiles from source repo
-
-      Use a hosted repo to manage your dotfiles across multiple machines
-
-    vars:
-      REPO: '{{.DOTFILES_REPO}}'
+  # -- Daily operations
+  
+  update: chezmoi update --init
+  
+  update-i:
+    deps: [diff]
+    prompt: Apply changes from remote?
+    desc: Interactive chezmoi update
     cmds:
-      - task: utils:checkout
-        vars: { REPO: '{{.REPO}}' }
-      - task: utils:apply
+      - chezmoi apply
+  
+  diff: chezmoi git pull -- --autostash --rebase && chezmoi diff
+
+  # -- Testing
+
+  render-file:
+    aliases: [render]
+    desc: Render dotfile template file to stdout
+    summary: |
+      Render dotfile template file to stdout
+
+      Note that rendering will use files (templates, data) in the chezmoi 
+      source directory (CHEZMOI_SOURCE_DIR), not those in the development 
+      home (DEV_REPO_DIR).
+
+    vars: { FILE: '{{.FILE | default .CLI_ARGS}}' }
+    env: { SMOKE: 1 }
+    cmds:
+      - chezmoi execute-template {{.FLAGS}} < {{.FILE}}
     requires:
-      vars: [REPO]
+      vars: [FILE]
+    preconditions:
+      - sh: test -f {{.FILE}}
+        msg: File {{joinPath .CHEZMOI_SOURCE_DIR .FILE}} not found.
 
-  push:
-    desc: Commit local dev changes to source.
+  # -- Misc
+
+  brewfile:
+    desc: Write all installed casks/formulae/images/taps into a Brewfile 
     summary: |
-      Commit local dev changes to source GitHub dotfiles repo and sync.
+      Write all installed casks/formulae/images/taps into a Brewfile
 
-    vars:
-      MSG: '{{.MSG | default "default commit message"}}'
-      PATHSPEC: '{{.PATHSPEC | default (joinPath .ROOT_DIR ".")}}'
-      REPO: '{{.DOTFILES_REPO}}'
+      If FILE is provided, will overwrite an existing Brewfile. If FILE is 
+      not provided, will pipe Brewfile to stdout.
+    
     cmds:
-      - task: utils:sync
-        vars: { MSG: '{{.MSG}}', PATHSPEC: '{{.PATHSPEC}}', REPO: '{{.REPO}}' }
-      - task: update
+      - brew bundle dump --file={{.FILE | default "-"}} --force
+    preconditions:
+      - command -v brew
+
+  installer:
+    cmds:
+      - chezmoi generate install-init-shell.sh {{.GITHUB_USERNAME}}
     requires:
-      vars: [REPO]
+      vars: [GITHUB_USERNAME]
 
-  update:
-    desc: Update local dotfiles from source.
-    summary: |
-      Update local dotfiles from source.
-
-      Pull the latest changes from your repo and see what would change, 
-      without actually applying the changes. Run:
-
-      ```sh
-      chezmoi git pull -- --autostash --rebase && chezmoi diff
-      ```
-      
-      This runs git pull --autostash --rebase in your source directory and 
-      chezmoi diff then shows the difference between the target state 
-      computed from your source directory and the actual state.
-
-      If you're happy with the changes, then you can run
-
-      ```sh
-      chezmoi apply
-      ```
-      
-      to apply them.
-
-      ref: https://www.chezmoi.io/user-guide/daily-operations/#pull-the-latest-changes-from-your-repo-and-apply-them
-
+  stanford-krb5:
+    desc: Download Stanford kerberos config file
+    vars:
+      URL: https://web.stanford.edu/dept/its/support/kerberos/dist/krb5.conf
     cmds:
-      - task: utils:chezmoi:git:pull
-      - task: utils:apply
+      - curl -o {{.FILE | default "home/kerberos/stanford_krb5.conf"}} {{.URL}}

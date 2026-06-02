@@ -1,3 +1,4 @@
-*.toml* linguist-detectable=true linguist-language=toml
-Taskfile.yml linguist-detectable=true
-taskfiles/*.yml linguist-detectable=true
+* text=auto
+home/.chezmoitemplates/** linguist-detectable=true linguist-language=gotmpl
+*.yml linguist-language=yaml linguist-detectable=true
+*.yaml linguist-language=yaml linguist-detectable=true
