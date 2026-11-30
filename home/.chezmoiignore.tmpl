@@ -26,3 +26,8 @@ Developer
 {{- if or (ne .chezmoi.os "darwin") (get . "testing" | default false) }}
 .netrc
 {{- end }}
+
+{{- if ne .hostname "macbook-air-m2" }}
+.config/mise/conf.d
+.config/mise/conf.d/10-macbook.toml
+{{- end }}

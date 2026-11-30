@@ -420,16 +420,18 @@ EOF
     ! grep -q '^gh ssh-key add ' "$CALLS"
 }
 
-@test "onchange package scripts hash rendered host output via includeTemplate" {
-    mac_hash=$(render --override-data '{"hostname":"macbook-air-m2"}' \
-        --file "$DOTFILES_ROOT/home/.chezmoiscripts/run_onchange_after_04-install-mise-tools.sh.tmpl" \
-        | grep '^# \.config/mise/config\.toml hash:')
-    linux_hash=$(render --override-data '{"hostname":"raven"}' \
-        --file "$DOTFILES_ROOT/home/.chezmoiscripts/run_onchange_after_04-install-mise-tools.sh.tmpl" \
-        | grep '^# \.config/mise/config\.toml hash:')
+@test "onchange package scripts hash host-relevant configs and prune after mise install" {
+    mac_script=$(render --override-data '{"hostname":"macbook-air-m2"}' \
+        --file "$DOTFILES_ROOT/home/.chezmoiscripts/run_onchange_after_04-install-mise-tools.sh.tmpl")
+    linux_script=$(render --override-data '{"hostname":"raven"}' \
+        --file "$DOTFILES_ROOT/home/.chezmoiscripts/run_onchange_after_04-install-mise-tools.sh.tmpl")
+    mac_hash=$(grep '^# \.config/mise/config\.toml hash:' <<< "$mac_script")
+    linux_hash=$(grep '^# \.config/mise/config\.toml hash:' <<< "$linux_script")
     [ -n "$mac_hash" ]
     [ -n "$linux_hash" ]
     [ "$mac_hash" != "$linux_hash" ]
+    grep -Fq ' install' <<< "$mac_script"
+    grep -Fq ' prune -y' <<< "$mac_script"
 
     brew_mac_hash=$(render --override-data '{"hostname":"macbook-air-m2"}' \
         --file "$DOTFILES_ROOT/home/.chezmoiscripts/run_onchange_after_02-install-homebrew-pkgs.sh.tmpl" \
@@ -502,4 +504,60 @@ EOF
     run bash "$FIXTURE/notion.sh"
     [ "$status" -eq 0 ]
     [ "$(cat "$CALLS")" = "ntn whoami" ]
+}
+
+@test "split mise config files parse as valid TOML and gate 10-macbook.toml by hostname" {
+    run python3 - "$DOTFILES_ROOT/home/dot_config/mise/config.toml" \
+        "$DOTFILES_ROOT/home/dot_config/mise/conf.d/10-macbook.toml" <<'PY'
+import pathlib, sys, tomllib
+shared = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
+mac = tomllib.loads(pathlib.Path(sys.argv[2]).read_text())
+assert shared["tools"]["aqua:tmux/tmux-builds"] == "latest"
+assert shared["tools"]["bats"] == "latest"
+assert shared["tools"]["biome"] == "latest"
+assert shared["tools"]["rust"] == "latest"
+assert shared["settings"]["cache_prune_age"] == "2d"
+assert shared["settings"]["download_cache_max_size"] == "1GiB"
+assert shared["settings"]["prune"]["forget_unused_after"] == "7d"
+assert shared["settings"]["upgrade"]["auto_prune"] is True
+assert "tools.python is defined" in shared["env"]["UV_PYTHON"]["value"]
+assert mac["tools"]["node"] == "26"
+assert mac["tools"]["go"] == "1.21"
+assert mac["tools"]["github:Fission-AI/OpenSpec"]["github_attestations"] is False
+assert mac["settings"]["github"]["use_git_credentials"] is True
+PY
+    [ "$status" -eq 0 ]
+
+    run "$REAL_CHEZMOI" --config "$FIXTURE/config.toml" \
+        --source "$DOTFILES_ROOT" --refresh-externals=never --exclude=externals \
+        --override-data '{"hostname":"macbook-air-m2"}' managed
+    [ "$status" -eq 0 ]
+    grep -qx '\.config/mise/config\.toml' <<< "$output"
+    grep -qx '\.config/mise/conf\.d/10-macbook\.toml' <<< "$output"
+
+    run "$REAL_CHEZMOI" --config "$FIXTURE/config.toml" \
+        --source "$DOTFILES_ROOT" --refresh-externals=never --exclude=externals \
+        --override-data '{"hostname":"raven"}' managed
+    [ "$status" -eq 0 ]
+    grep -qx '\.config/mise/config\.toml' <<< "$output"
+    ! grep -qx '\.config/mise/conf\.d/10-macbook\.toml' <<< "$output"
+    ! grep -qx '\.config/mise/conf\.d' <<< "$output"
+}
+
+@test "task gc and gc:dry-run run mise and uv cache pruning commands" {
+    stub mise <<'EOF'
+printf 'mise %s\n' "$*" >> "$CALLS"
+EOF
+    stub uv <<'EOF'
+printf 'uv %s\n' "$*" >> "$CALLS"
+EOF
+    run task_run gc
+    [ "$status" -eq 0 ]
+    [ "$(cat "$CALLS")" = "$(printf 'mise prune -y\nmise cache prune\nuv cache prune')" ]
+
+    : > "$CALLS"
+    run task_run gc:dry-run
+    [ "$status" -eq 0 ]
+    grep -qx 'mise ls --prunable' "$CALLS"
+    grep -qx 'mise prune --dry-run' "$CALLS"
 }

@@ -1,0 +1,56 @@
+[tools]
+"aqua:denisidoro/navi" = { version = "latest", os = ["linux"] }
+"aqua:tmux/tmux-builds" = "latest"          # asdf:tmux fails on macOS (jemalloc configure error)
+"cargo:navi" = { version = "latest", os = ["darwin"] } # aqua:denisidoro/navi only compatible w linux and windows
+"pipx:httpie/cli" = "latest"
+"pipx:psf/black" = "latest"
+"pipx:pyscaffold" = "latest"
+bats = "latest"
+biome = "latest"
+chezmoi = "latest"
+duckdb = "latest"
+fzf = "latest"
+jq = "latest"
+lychee = "latest"
+oh-my-posh = { version = "latest", os = ["linux"] }
+pandoc = "latest"
+pre-commit = "latest"
+python = "3.14"
+ripgrep = "latest"
+ruff = "latest"
+rust = "latest"
+shellcheck = "latest"
+task = "latest"
+uv = "latest"
+yamllint = "latest"
+yq = "latest"
+zoxide = "latest"
+
+[settings]
+always_keep_install = false
+cache_prune_age = "2d"
+download_cache_max_size = "1GiB"
+experimental = true
+fetch_remote_versions_timeout = "30s"
+http_timeout = "30s"
+idiomatic_version_file_enable_tools = ["python"]
+jobs = 2
+raw = false
+verbose = false
+yes = false
+
+[settings.pipx]
+uvx = true
+
+[settings.prune]
+forget_unused_after = "7d"
+
+[settings.python]
+uv_venv_auto = "source"
+
+[settings.upgrade]
+auto_prune = true
+prune_after = "24h"
+
+[env]
+UV_PYTHON = { value = "{% if tools.python is defined %}{% if tools.python.path is defined %}{{ tools.python.path }}{% else %}{{ tools.python[0].path }}{% endif %}/bin/python{% endif %}", tools = true }

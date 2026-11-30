@@ -1,0 +1,35 @@
+[tools]
+"aqua:asciinema/agg" = "latest"
+"aqua:asciinema/asciinema" = "latest"
+"conda:imagemagick" = "latest"              # asdf:imagemagick fails with error
+"github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
+"pipx:copier" = "latest"
+"pipx:devpi-server" = "latest"
+"pipx:t-silvers/csvkit" = "latest"          # fork with versioned releases
+"pipx:tox" = "latest"
+# "pipx:wireservice/csvkit" = "latest"
+antigravity-cli = "latest"
+codex = "latest"
+colima = "latest"
+dasel = "latest"
+docker-cli = "latest"
+fnox = "latest"
+gitleaks = "latest"
+go = "1.21"
+gomplate = "latest"
+hyperfine = "latest"
+jactionlint = "latest"
+miller = "latest"
+node = "26"
+prettier = "latest"
+scie-pants = "latest"
+tart = "latest"
+tinytex = "latest"
+tombi = "latest"
+ty = "latest"
+
+[settings]
+trusted_config_paths = ["~/Developer/projects"]
+
+[settings.github]
+use_git_credentials = true

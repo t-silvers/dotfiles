@@ -234,6 +234,25 @@ tasks:
 
   # -- Misc
 
+  gc:
+    desc: Prune unused mise tool versions and stale mise/uv caches
+    cmds:
+      - mise prune -y
+      - mise cache prune
+      - |
+          if command -v uv >/dev/null 2>&1; then
+          uv cache prune
+          fi
+
+  gc:dry-run:
+    desc: Preview prunable mise tool versions and cache disk usage
+    cmds:
+      - mise ls --prunable
+      - mise prune --dry-run
+      - >-
+          du -sh ~/.local/share/mise/installs ~/.local/share/mise/downloads
+          ~/.cache/mise ~/.cache/uv 2>/dev/null || true
+
   delete-snapshots:
     aliases: [clean]
     desc: Safely delete a dated dotfile backup snapshot

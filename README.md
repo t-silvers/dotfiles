@@ -24,6 +24,8 @@ Author changes in the local development checkout, push to the remote GitHub repo
 - `task update`: Pull and apply remote updates (`chezmoi update --init`); aborts if `~/.local/share/chezmoi` is dirty.
 - `task update-i`: Fast-forward pull, display `chezmoi diff`, and prompt before applying (`chezmoi apply --init`); aborts if `~/.local/share/chezmoi` is dirty.
 - `task brewfile [FILE=<path>]`: Dump installed Homebrew taps, formulae, casks, MAS apps, and VS Code extensions (excluding `go`, `uv`, and `npm`).
+- `task gc`: Prune unused `mise` tool versions and stale `mise`/`uv` caches (`mise prune -y`, `mise cache prune`, `uv cache prune`).
+- `task gc:dry-run`: Preview prunable `mise` versions and current `mise`/`uv` cache disk usage.
 - `task delete-snapshots DATE=<YYYY-MM-DD[/HH-MM-SS]>` (alias `clean`): Safely remove a dotfile backup snapshot.
 - `task installer GITHUB_USERNAME=<user>`: Generate a `chezmoi` `install-init-shell.sh` bootstrap script.
 
@@ -37,7 +39,7 @@ Author changes in the local development checkout, push to the remote GitHub repo
 ## Package Ownership
 
 - **Homebrew** (`home/dot_config/homebrew/Brewfile.tmpl`): OS- and system-level packages, casks, Mac App Store apps, and VS Code extensions.
-- **mise** (`home/dot_config/mise/config.toml.tmpl`): Versioned developer tools and runtimes ([mise registry](https://mise.jdx.dev/registry.html), [aqua registry](https://github.com/aquaproj/aqua-registry)).
+- **mise** (`home/dot_config/mise/config.toml` and `home/dot_config/mise/conf.d/10-macbook.toml`): Versioned developer tools and runtimes ([mise registry](https://mise.jdx.dev/registry.html), [aqua registry](https://github.com/aquaproj/aqua-registry)).
 
 ## Troubleshooting
 

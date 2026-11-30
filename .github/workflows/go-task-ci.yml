@@ -66,14 +66,23 @@ jobs:
           --config "$cfg" --exclude=externals \
           apply --dry-run --verbose --force --no-pager
 
-          # 2. Validate TOML, Brewfile, SSH, externals, symlink across hosts
-          for host in macbook-air-m2 raven; do
-          SMOKE=1 chezmoi --source . --config "$cfg" \
-          --refresh-externals=never execute-template \
-          --override-data "{\"hostname\":\"$host\"}" \
-          --file -- home/dot_config/mise/config.toml.tmpl \
-          | python3 -c "import sys, tomllib; tomllib.loads(sys.stdin.read())"
+          # 2. Validate TOML, host split, Brewfile, SSH, externals, symlink
+          for f in home/dot_config/mise/config.toml \
+          home/dot_config/mise/conf.d/10-macbook.toml; do
+          python3 -c "import sys, tomllib; tomllib.loads(sys.stdin.read())" \
+          < "$f"
           done
+          mac_managed="$(SMOKE=1 chezmoi --source . --config "$cfg" \
+          --refresh-externals=never --exclude=externals \
+          --override-data '{"hostname":"macbook-air-m2"}' managed)"
+          grep -qx '\.config/mise/conf\.d/10-macbook\.toml' <<< "$mac_managed"
+          raven_managed="$(SMOKE=1 chezmoi --source . --config "$cfg" \
+          --refresh-externals=never --exclude=externals \
+          --override-data '{"hostname":"raven"}' managed)"
+          if grep -qx '\.config/mise/conf\.d/10-macbook\.toml' \
+          <<< "$raven_managed"; then
+          exit 1
+          fi
           mac_data='{"hostname":"macbook-air-m2","havesudo":true,'
           mac_data+='"testing":true,"shell":"zsh","chezmoi":{"os":"darwin"},'
           mac_data+='"tools":{"brew":"/opt/homebrew/bin/brew"}}'

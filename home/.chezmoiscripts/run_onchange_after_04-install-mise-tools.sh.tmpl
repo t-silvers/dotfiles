@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# .config/mise/config.toml hash: {{ includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum }}
+# .config/mise/config.toml hash: {{ include "dot_config/mise/config.toml" | sha256sum }}{{- if eq .hostname "macbook-air-m2" }}:{{ include "dot_config/mise/conf.d/10-macbook.toml" | sha256sum }}{{- end }}
 #
 set -euo pipefail
 
@@ -28,3 +28,5 @@ fi
 info "Marked ~/.config/mise/config.toml as trusted"
 info "Installing mise tools"
 {{ .tools.mise | quote }} install
+info "Pruning unused mise tool versions"
+{{ .tools.mise | quote }} prune -y

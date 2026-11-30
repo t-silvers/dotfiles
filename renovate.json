@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>t-silvers/github-actions//renovate/base.json5"],
+  "ignorePaths": [".dev/**", ".dev_mise.toml", "tests/**"],
+  "mise": {
+    "managerFilePatterns": ["/(^|/)dot_config/mise/conf\\.d/[^/]+\\.toml$/"]
+  },
+  "packageRules": [
+    {
+      "description": "Require human review for dotfiles mise updates (CI dry-runs templates without installing global tools)",
+      "matchManagers": ["mise"],
+      "automerge": false
+    }
+  ]
+}
