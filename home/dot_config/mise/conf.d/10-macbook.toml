@@ -9,6 +9,7 @@
 "pipx:tox" = "latest"
 # "pipx:wireservice/csvkit" = "latest"
 antigravity-cli = "latest"
+apm = "latest"
 codex = "latest"
 colima = "latest"
 dasel = "latest"
