@@ -31,7 +31,7 @@ jobs:
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           install_args: >-
-            aqua:go-task/task bats chezmoi yamllint jactionlint
+            task bats chezmoi yamllint jactionlint
 
       - name: Lint YAML files
         run: yamllint -s --format github -c=.github/linters/.yamllint .
@@ -64,23 +64,29 @@ jobs:
           --config "$cfg" --exclude=externals \
           apply --dry-run --verbose --force --no-pager
 
-          # 2. Validate TOML, host split, Brewfile, SSH, externals, symlink
+          # 2. Validate TOML, JSON, host split, Brewfile, SSH, externals, symlink
           for f in home/dot_config/mise/config.toml \
           home/dot_config/mise/conf.d/10-macbook.toml; do
           python3 -c "import sys, tomllib; tomllib.loads(sys.stdin.read())" \
           < "$f"
           done
+          python3 -m json.tool home/dot_config/nono/profiles/dev.json \
+          > /dev/null
           mac_managed="$(SMOKE=1 chezmoi --source . --config "$cfg" \
           --refresh-externals=never --exclude=externals \
           --override-data '{"hostname":"macbook-air-m2"}' managed)"
           grep -qx '\.config/mise/conf\.d/10-macbook\.toml' <<< "$mac_managed"
+          grep -qx '\.config/nono/profiles/dev\.json' <<< "$mac_managed"
           raven_managed="$(SMOKE=1 chezmoi --source . --config "$cfg" \
           --refresh-externals=never --exclude=externals \
           --override-data '{"hostname":"raven"}' managed)"
-          if grep -qx '\.config/mise/conf\.d/10-macbook\.toml' \
-          <<< "$raven_managed"; then
+          for p in '\.config/mise/conf\.d/10-macbook\.toml' \
+          '\.config/nono' '\.config/nono/profiles' \
+          '\.config/nono/profiles/dev\.json'; do
+          if grep -qx "$p" <<< "$raven_managed"; then
           exit 1
           fi
+          done
           mac_data='{"hostname":"macbook-air-m2","havesudo":true,'
           mac_data+='"testing":true,"shell":"zsh","chezmoi":{"os":"darwin"},'
           mac_data+='"tools":{"brew":"/opt/homebrew/bin/brew"}}'

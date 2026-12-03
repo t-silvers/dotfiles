@@ -6,7 +6,6 @@ vars:
   DEV_REPO_DIR: '{{.TASKFILE_DIR}}'
   SCRIPTS_DIR: '{{joinPath .TASKFILE_DIR ".github/scripts"}}'
   YAMLLINT_CONFIG: '{{joinPath .TASKFILE_DIR ".github/linters/.yamllint"}}'
-  RELEASE_BRANCH: main
   FLAGS: ''
   DEFAULT_SOURCE_DIR: '{{joinPath .HOME ".local/share/chezmoi/home"}}'
   DOTFILES_SNAPSHOT_DIR: >-
@@ -134,103 +133,6 @@ tasks:
       - task: test
         vars:
           CLI_ARGS: ''
-
-  ci:watch:
-    desc: Await GitHub Actions CI for HEAD and print failed logs on failure
-    interactive: true
-    cmds:
-      - >-
-          cd {{.DEV_REPO_DIR | shellQuote}}
-          && {{.SCRIPTS_DIR | shellQuote}}/watch-ci.sh {{.CLI_ARGS}}
-
-  # -- Releases
-
-  release:
-    desc: >-
-      Bump version (PART=minor), check, commit, and publish after CI passes
-    vars:
-      PART: '{{.PART | default "minor"}}'
-    requires:
-      vars:
-        - name: PART
-          enum: [major, minor, patch]
-    cmds:
-      - >-
-          {{.SCRIPTS_DIR | shellQuote}}/release-guard.sh prepare
-          {{.DEV_REPO_DIR | shellQuote}} {{.RELEASE_BRANCH | shellQuote}}
-          {{.PART | shellQuote}}
-      - task: release:confirm
-        vars:
-          PART: '{{.PART}}'
-          CLI_ARGS: '{{.CLI_ARGS}}'
-
-  release:confirm:
-    internal: true
-    prompt: Publish next ({{.PART}}) versioned release?
-    requires:
-      vars:
-        - name: PART
-          enum: [major, minor, patch]
-    cmds:
-      - task: test:ci
-        vars:
-          CLI_ARGS: ''
-      - task: release:bump
-        vars:
-          PART: '{{.PART}}'
-      - task: release:commit
-      - task: release:publish
-        vars:
-          CLI_ARGS: '{{.CLI_ARGS}}'
-
-  release:bump:
-    internal: true
-    requires:
-      vars:
-        - name: PART
-          enum: [major, minor, patch]
-    cmds:
-      - >-
-          {{.SCRIPTS_DIR | shellQuote}}/bump-version.sh
-          {{.PART | shellQuote}}
-          {{joinPath .DEV_REPO_DIR "VERSION" | shellQuote}}
-
-  release:commit:
-    internal: true
-    cmds:
-      - |
-          repo={{.DEV_REPO_DIR | shellQuote}}
-          ver="$({{.SCRIPTS_DIR | shellQuote}}/bump-version.sh \
-          --read --nonzero "$repo/VERSION")"
-          git -C "$repo" add -A
-          git -C "$repo" commit -m "Release v$ver"
-
-  release:publish:
-    desc: >-
-      Push main, await CI, tag, and publish Release
-      (retry here after fixing CI)
-    cmds:
-      - >-
-          {{.SCRIPTS_DIR | shellQuote}}/release-guard.sh publish
-          {{.DEV_REPO_DIR | shellQuote}} {{.RELEASE_BRANCH | shellQuote}}
-      - >-
-          git -C {{.DEV_REPO_DIR | shellQuote}} push origin
-          {{.RELEASE_BRANCH | shellQuote}}
-      - task: ci:watch
-        vars:
-          CLI_ARGS: ''
-      - |
-          repo={{.DEV_REPO_DIR | shellQuote}}
-          ver="$({{.SCRIPTS_DIR | shellQuote}}/bump-version.sh \
-          --read --nonzero "$repo/VERSION")"
-          tag="v$ver"
-          if ! git -C "$repo" rev-parse -q --verify "refs/tags/$tag" \
-          >/dev/null; then
-          git -C "$repo" tag -a "$tag" -m "Release $tag"
-          fi
-          git -C "$repo" push origin "refs/tags/$tag"
-          cd "$repo"
-          gh release create "$tag" --verify-tag --generate-notes {{.CLI_ARGS}}
 
   # -- Misc
 

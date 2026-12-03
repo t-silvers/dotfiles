@@ -523,6 +523,9 @@ assert shared["settings"]["upgrade"]["auto_prune"] is True
 assert "tools.python is defined" in shared["env"]["UV_PYTHON"]["value"]
 assert mac["tools"]["node"] == "26"
 assert mac["tools"]["go"] == "1.21"
+assert mac["tools"]["nono"] == "0.82.0"
+assert mac["tools"]["pypi:check-jsonschema"] == "latest"
+assert "ty" not in mac["tools"]
 assert mac["tools"]["github:Fission-AI/OpenSpec"]["github_attestations"] is False
 assert mac["settings"]["github"]["use_git_credentials"] is True
 PY
@@ -560,4 +563,105 @@ EOF
     [ "$status" -eq 0 ]
     grep -qx 'mise ls --prunable' "$CALLS"
     grep -qx 'mise prune --dry-run' "$CALLS"
+}
+
+check_stubs() {
+    chezmoi_stub
+    stub yamllint <<'EOF'
+printf 'yamllint %s\n' "$*" >> "$CALLS"
+exit "${YAMLLINT_STATUS:-0}"
+EOF
+    stub jactionlint <<'EOF'
+printf 'jactionlint %s\n' "$*" >> "$CALLS"
+exit "${JACTIONLINT_STATUS:-0}"
+EOF
+    stub shellcheck <<'EOF'
+printf 'shellcheck %s\n' "$*" >> "$CALLS"
+exit "${SHELLCHECK_STATUS:-0}"
+EOF
+    stub zsh <<'EOF'
+printf 'zsh %s\n' "$*" >> "$CALLS"
+exit "${ZSH_STATUS:-0}"
+EOF
+    stub bats <<'EOF'
+printf 'bats %s\n' "$*" >> "$CALLS"
+exit "${BATS_STATUS:-0}"
+EOF
+}
+
+task_env_run() {
+    local -a envs=()
+    while [[ "$#" -gt 0 && "$1" == *=* ]]; do
+        envs+=("$1")
+        shift
+    done
+    if [[ "${#envs[@]}" -gt 0 ]]; then
+        env "${envs[@]}" "$REAL_TASK" --taskfile "$DOTFILES_ROOT/Taskfile.yml" --yes "$@"
+    else
+        "$REAL_TASK" --taskfile "$DOTFILES_ROOT/Taskfile.yml" --yes "$@"
+    fi
+}
+
+@test "task check runs lint, dry-run, and test in sequence and aborts on lint failure" {
+    local repo="$FIXTURE/repo"
+    mkdir -p "$repo"
+    check_stubs
+
+    run task_env_run check "DEV_REPO_DIR=$repo"
+    [ "$status" -eq 0 ]
+    grep -q '^yamllint -s -c ' "$CALLS"
+    grep -q '^jactionlint ' "$CALLS"
+    grep -q '^shellcheck ' "$CALLS"
+    grep -q "^--source $repo --refresh-externals=never apply --dry-run --verbose --force$" "$CALLS"
+    grep -q '^bats --print-output-on-failure tests/unit/' "$CALLS"
+
+    local lint_line dry_line test_line
+    lint_line="$(grep -n '^yamllint ' "$CALLS" | head -n 1 | cut -d: -f1)"
+    dry_line="$(grep -n 'apply --dry-run --verbose --force$' "$CALLS" | head -n 1 | cut -d: -f1)"
+    test_line="$(grep -n '^bats ' "$CALLS" | head -n 1 | cut -d: -f1)"
+    [ "$lint_line" -lt "$dry_line" ]
+    [ "$dry_line" -lt "$test_line" ]
+
+    : > "$CALLS"
+    run task_env_run YAMLLINT_STATUS=1 check "DEV_REPO_DIR=$repo"
+    [ "$status" -ne 0 ]
+    grep -q '^yamllint -s -c ' "$CALLS"
+    ! grep -q 'apply --dry-run' "$CALLS"
+    ! grep -q '^bats ' "$CALLS"
+
+    # task test forwards CLI_ARGS when provided
+    : > "$CALLS"
+    run task_env_run test "DEV_REPO_DIR=$repo" -- tests/unit/maintenance.bats
+    [ "$status" -eq 0 ]
+    grep -q '^bats --print-output-on-failure tests/unit/maintenance.bats$' "$CALLS"
+
+    # Missing DEV_REPO_DIR must fail without auto-creating directory on disk
+    local missing_dir="$FIXTURE/never-auto-created"
+    run task_env_run lint "DEV_REPO_DIR=$missing_dir"
+    [ "$status" -ne 0 ]
+    [ ! -e "$missing_dir" ]
+}
+
+@test "nono dev profile is valid JSON and gated to macbook-air-m2" {
+    run python3 - "$DOTFILES_ROOT/home/dot_config/nono/profiles/dev.json" <<'PY'
+import json, pathlib, sys
+data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+assert data["extends"] == "mise-dev"
+assert data["meta"]["name"] == "dev"
+PY
+    [ "$status" -eq 0 ]
+
+    run "$REAL_CHEZMOI" --config "$FIXTURE/config.toml" \
+        --source "$DOTFILES_ROOT" --refresh-externals=never --exclude=externals \
+        --override-data '{"hostname":"macbook-air-m2"}' managed
+    [ "$status" -eq 0 ]
+    grep -qx '\.config/nono/profiles/dev\.json' <<< "$output"
+
+    run "$REAL_CHEZMOI" --config "$FIXTURE/config.toml" \
+        --source "$DOTFILES_ROOT" --refresh-externals=never --exclude=externals \
+        --override-data '{"hostname":"raven"}' managed
+    [ "$status" -eq 0 ]
+    ! grep -qx '\.config/nono/profiles/dev\.json' <<< "$output"
+    ! grep -qx '\.config/nono/profiles' <<< "$output"
+    ! grep -qx '\.config/nono' <<< "$output"
 }
