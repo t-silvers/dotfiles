@@ -2,7 +2,7 @@
 "aqua:asciinema/agg" = "latest"
 "aqua:asciinema/asciinema" = "latest"
 "conda:imagemagick" = "latest"              # asdf:imagemagick fails with error
-"github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
+"github:Fission-AI/OpenSpec" = { version = "latest", version_prefix = "@fission-ai/openspec@", github_attestations = false }
 "pipx:copier" = "latest"
 "pipx:devpi-server" = "latest"
 "pipx:t-silvers/csvkit" = "latest"          # fork with versioned releases

@@ -526,6 +526,7 @@ assert mac["tools"]["go"] == "1.21"
 assert mac["tools"]["nono"] == "0.82.0"
 assert mac["tools"]["pypi:check-jsonschema"] == "latest"
 assert "ty" not in mac["tools"]
+assert mac["tools"]["github:Fission-AI/OpenSpec"]["version_prefix"] == "@fission-ai/openspec@"
 assert mac["tools"]["github:Fission-AI/OpenSpec"]["github_attestations"] is False
 assert mac["settings"]["github"]["use_git_credentials"] is True
 PY
