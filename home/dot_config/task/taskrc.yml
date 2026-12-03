@@ -1,2 +1,5 @@
 verbose: false
 concurrency: 2
+remote:
+  trusted-hosts:
+    - github.com
