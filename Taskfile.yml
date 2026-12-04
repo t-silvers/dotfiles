@@ -1,22 +1,15 @@
 version: '3'
 
 vars:
-  TASKFILES: https://raw.githubusercontent.com/t-silvers/taskfiles/9014dd23d25cf884c9efd40c4a4396477b6d74a9/taskfiles
+  TASKFILES: https://raw.githubusercontent.com/t-silvers/taskfiles/ca46021b1a4831ed7e09929cba633d5588a4ea37/taskfiles
 
 includes:
   bats:
     taskfile: '{{.TASKFILES}}/tools/bats/Taskfile.yml'
     vars: { TESTS: 'tests/unit/*.bats' }
     internal: true
-  biome:
-    taskfile: '{{.TASKFILES}}/tools/biome/Taskfile.yml'
-    internal: true
   brew:
     taskfile: '{{.TASKFILES}}/tools/homebrew/Taskfile.yml'
-    internal: true
-  check-jsonschema:
-    taskfile: '{{.TASKFILES}}/tools/check_jsonschema/Taskfile.yml'
-    vars: { TASKFILE_GLOB: Taskfile.yml }
     internal: true
   chezmoi:
     taskfile: '{{.TASKFILES}}/tools/chezmoi/Taskfile.yml'
@@ -24,11 +17,8 @@ includes:
   curl:
     taskfile: '{{.TASKFILES}}/tools/curl/Taskfile.yml'
     internal: true
-  jactionlint:
-    taskfile: '{{.TASKFILES}}/tools/jactionlint/Taskfile.yml'
-    internal: true
-  mise:
-    taskfile: '{{.TASKFILES}}/tools/mise/Taskfile.yml'
+  format-lint:
+    taskfile: '{{.TASKFILES}}/presets/format-lint/Taskfile.yml'
     internal: true
 
 tasks:
@@ -76,8 +66,7 @@ tasks:
   format:
     desc: Format tracked files and mise configs
     cmds:
-      - task: biome:format
-      - task: mise:fmt
+      - task: format-lint:format
       - task: format:home:mise
 
   format:home:mise:
@@ -89,13 +78,10 @@ tasks:
       - mise fmt --all
 
   lint:
-    desc: Lint tracked files, Taskfile schema, workflows, shell scripts, and mise configs
+    desc: Lint tracked files, schemas, shell scripts, and mise configs
     deps:
-      - biome:ci
-      - check-jsonschema:check:taskfiles
-      - jactionlint:lint
+      - format-lint:lint
       - lint:shell
-      - mise:lint
       - lint:home:mise
 
   lint:shell: .github/scripts/lint-shell.sh .
