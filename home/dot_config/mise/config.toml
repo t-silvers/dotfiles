@@ -1,0 +1,103 @@
+min_version = "2026.9.7"
+
+[tools]
+"aqua:asciinema/agg" = { version = "latest", os = ["darwin"] }
+"aqua:asciinema/asciinema" = { version = "latest", os = ["darwin"] }
+# aqua:denisidoro/navi only compatible w linux and windows
+"cargo:navi" = { version = "latest", os = ["darwin"] }
+# asdf:imagemagick fails with error
+"conda:imagemagick" = { version = "latest", os = ["darwin"] }
+"github:Fission-AI/OpenSpec" = { version = "latest", version_prefix = "@fission-ai/openspec@", github_attestations = false }
+"pypi:black" = "latest"
+"pypi:check-jsonschema" = "latest"
+"pypi:copier" = "latest"
+"pypi:csvkit" = "latest"
+"pypi:devpi-server" = { version = "latest", os = ["darwin"] }
+"pypi:httpie/cli" = "latest"
+"pypi:pyscaffold" = "latest"
+"pypi:tox" = { version = "latest", os = ["darwin"] }
+antigravity-cli = { version = "latest", os = ["darwin"] }
+apm = "latest"
+bats = "latest"
+biome = "latest"
+chezmoi = "latest"
+codex = { version = "latest", os = ["darwin"] }
+colima = { version = "latest", os = ["darwin"] }
+cue = "latest"
+dasel = { version = "latest", os = ["darwin"] }
+docker-cli = { version = "latest", os = ["darwin"] }
+duckdb = "latest"
+fnox = { version = "latest", os = ["darwin"] }
+fzf = "latest"
+gh = { version = "latest", os = ["linux"] }
+gitleaks = { version = "latest", os = ["darwin"] }
+go = { version = "1.21", os = ["darwin"] }
+gomplate = { version = "latest", os = ["darwin"] }
+hyperfine = { version = "latest", os = ["darwin"] }
+jactionlint = "latest"
+jq = "latest"
+lychee = "latest"
+miller = { version = "latest", os = ["darwin"] }
+navi = { version = "latest", os = ["linux"] }
+node = "26.7"
+nono = { version = "0.82.0", os = ["darwin"] }
+oh-my-posh = { version = "latest", os = ["linux"] }
+ollama = { version = "latest", os = ["darwin"] }
+pandoc = "latest"
+postgres = { version = "latest", os = ["darwin"] }
+pre-commit = "latest"
+prettier = { version = "latest", os = ["darwin"] }
+python = "3.14"
+ripgrep = "latest"
+ruff = "latest"
+rust = "latest"
+scie-pants = { version = "latest", os = ["darwin"] }
+shellcheck = "latest"
+tart = { version = "latest", os = ["darwin"] }
+task = "latest"
+tinytex = { version = "latest", os = ["darwin"] }
+tmux = "latest"
+tombi = { version = "latest", os = ["darwin"] }
+ty = "latest"
+usage = { version = "latest", os = ["darwin"] }
+uv = "latest"
+yq = "latest"
+zizmor = "latest"
+zoxide = "latest"
+
+[settings]
+always_keep_install = false
+cache_prune_age = "2d"
+download_cache_max_size = "1GiB"
+experimental = true
+fetch_remote_versions_timeout = "30s"
+http_timeout = "30s"
+idiomatic_version_file_enable_tools = ["python"]
+jobs = 2
+lockfile_platforms = ["macos-arm64", "linux-x64"]
+minimum_release_age = "30d"
+minimum_release_age_excludes = ["github:Fission-AI/OpenSpec"]
+raw = false
+trusted_config_paths = ["~/Developer/projects"]
+verbose = false
+yes = false
+
+[settings.github]
+use_git_credentials = true
+
+[settings.prune]
+forget_unused_after = "7d"
+
+[settings.pypi]
+uvx = true
+
+[settings.python]
+uv_venv_auto = "source"
+
+[settings.upgrade]
+auto_prune = true
+prune_after = "24h"
+
+[env]
+OPENSPEC_TELEMETRY = "0"
+UV_PYTHON = { value = "{{ tools.python.path }}", tools = true }

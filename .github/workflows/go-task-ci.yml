@@ -1,18 +1,38 @@
-name: go-task ('task') CI
+name: 'CI'
 
-on: [push, pull_request]
+'on':
+  push:
+    branches: [main]
+  pull_request: {}
+
+concurrency:
+  group: 'ci-${{ github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  lint:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TASK_REMOTE_TRUSTED_HOSTS: raw.githubusercontent.com
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: 3.13
+          persist-credentials: false
 
-      - name: Install yamllint
-        run: pip install --user yamllint
+      - name: 'Install zsh'
+        run: sudo apt-get update && sudo apt-get install -y zsh
 
-      - name: Lint taskfiles
-        run: yamllint --format github -c=.github/linters/.yamllint .
+      - name: 'Install repo tools via mise'
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+
+      - name: 'Lint'
+        run: task lint
+
+      - name: 'Test'
+        run: |
+          umask 022
+          task test

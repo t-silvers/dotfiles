@@ -1,0 +1,8 @@
+verbose: false
+concurrency: 2
+temp-dir: ~/.local/share/task/tmp
+remote:
+  cache-dir: ~/.task
+  trusted-hosts:
+    - github.com
+    - raw.githubusercontent.com

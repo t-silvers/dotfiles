@@ -4,4 +4,4 @@
 !.github
 !.gitignore
 !.gitkeep
-!.yamllint
+openspec/

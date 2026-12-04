@@ -1,80 +1,165 @@
 version: '3'
 
 vars:
-  GITHUB_DOTFILES_REPO: dotfiles
-  GITHUB_USERNAME:
-    sh: git config get user.name
-  
-  CHEZMOI_SOURCE_DIR:
-    sh: env SMOKE=1 chezmoi execute-template '{{ .chezmoi.sourceDir }}'
-  
-  # Clarifies how dev structure corresponds to chezmoi 
-  # terminology for "local repo" and "remote repo"
-  DEV_REPO_DIR: '{{.TASKFILE_DIR}}'
-  LOCAL_REPO_DIR:
-    '{{(.CHEZMOI_SOURCE_DIR | default "{{.HOME}}/.local/share/chezmoi/home") | dir}}'
-  REMOTE_REPO: '{{.GITHUB_DOTFILES_REPO | default "dotfiles"}}'
+  TASKFILES: https://raw.githubusercontent.com/t-silvers/taskfiles/9014dd23d25cf884c9efd40c4a4396477b6d74a9/taskfiles
+
+includes:
+  bats:
+    taskfile: '{{.TASKFILES}}/tools/bats/Taskfile.yml'
+    vars: { TESTS: 'tests/unit/*.bats' }
+    internal: true
+  biome:
+    taskfile: '{{.TASKFILES}}/tools/biome/Taskfile.yml'
+    internal: true
+  brew:
+    taskfile: '{{.TASKFILES}}/tools/homebrew/Taskfile.yml'
+    internal: true
+  check-jsonschema:
+    taskfile: '{{.TASKFILES}}/tools/check_jsonschema/Taskfile.yml'
+    vars: { TASKFILE_GLOB: Taskfile.yml }
+    internal: true
+  chezmoi:
+    taskfile: '{{.TASKFILES}}/tools/chezmoi/Taskfile.yml'
+    internal: true
+  curl:
+    taskfile: '{{.TASKFILES}}/tools/curl/Taskfile.yml'
+    internal: true
+  jactionlint:
+    taskfile: '{{.TASKFILES}}/tools/jactionlint/Taskfile.yml'
+    internal: true
+  mise:
+    taskfile: '{{.TASKFILES}}/tools/mise/Taskfile.yml'
+    internal: true
 
 tasks:
   # -- Daily operations
-  
-  update: chezmoi update --init
-  
-  update-i:
-    deps: [diff]
-    prompt: Apply changes from remote?
-    desc: Interactive chezmoi update
+
+  update:
+    desc: Pull and apply remote updates into destination
     cmds:
-      - chezmoi apply
-  
-  diff: chezmoi git pull -- --autostash --rebase && chezmoi diff
+      - task: chezmoi:update
 
-  # -- Testing
-
-  render-file:
-    aliases: [render]
-    desc: Render dotfile template file to stdout
-    summary: |
-      Render dotfile template file to stdout
-
-      Note that rendering will use files (templates, data) in the chezmoi 
-      source directory (CHEZMOI_SOURCE_DIR), not those in the development 
-      home (DEV_REPO_DIR).
-
-    vars: { FILE: '{{.FILE | default .CLI_ARGS}}' }
-    env: { SMOKE: 1 }
+  update:interactive:
+    aliases: [update-i]
+    desc: Pull remote updates, preview diff, and prompt before chezmoi apply
     cmds:
-      - chezmoi execute-template {{.FLAGS}} < {{.FILE}}
-    requires:
-      vars: [FILE]
+      - task: chezmoi:update:interactive
+
+  diff:
+    desc: Preview diff between dev source and destination
+    interactive: true
+    env: { SMOKE: '1' }
+    cmds:
+      - chezmoi --source . --refresh-externals=never diff
+
+  apply:dry-run:
+    aliases: [dry-run]
+    desc: Dry-run chezmoi apply from dev source without modifying destination
+    env: { SMOKE: '1' }
+    cmds:
+      - chezmoi --source . --refresh-externals=never apply --dry-run --verbose --force
+
+  execute-template:
+    aliases: [render, render-file]
+    desc: Execute a chezmoi template from dev source to stdout
+    env: { SMOKE: '1' }
+    vars:
+      FILE: '{{.FILE | default .CLI_ARGS}}'
     preconditions:
-      - sh: test -f {{.FILE}}
-        msg: File {{joinPath .CHEZMOI_SOURCE_DIR .FILE}} not found.
+      - sh: test -f '{{.FILE}}'
+        msg: 'Template {{.FILE}} not found (pass FILE=<path> or -- <path>)'
+    cmds:
+      - chezmoi --source . --refresh-externals=never execute-template --file -- '{{.FILE}}'
 
-  # -- Misc
+  # -- Verification
+
+  format:
+    desc: Format tracked files and mise configs
+    cmds:
+      - task: biome:format
+      - task: mise:fmt
+      - task: format:home:mise
+
+  format:home:mise:
+    internal: true
+    env:
+      MISE_CONFIG_DIR: home/dot_config/mise
+      MISE_IGNORED_CONFIG_PATHS: mise.toml
+    cmds:
+      - mise fmt --all
+
+  lint:
+    desc: Lint tracked files, Taskfile schema, workflows, shell scripts, and mise configs
+    deps:
+      - biome:ci
+      - check-jsonschema:check:taskfiles
+      - jactionlint:lint
+      - lint:shell
+      - mise:lint
+      - lint:home:mise
+
+  lint:shell: .github/scripts/lint-shell.sh .
+
+  lint:home:mise:
+    env:
+      MISE_CONFIG_DIR: home/dot_config/mise
+      MISE_IGNORED_CONFIG_PATHS: mise.toml
+    cmds:
+      - mise fmt --check --all
+
+  test:
+    desc: Run Bats unit tests
+    cmds:
+      - task: bats:test
+
+  check:
+    aliases: [test:ci]
+    desc: Run lint, dry-run apply, and unit tests
+    deps: [lint, apply:dry-run]
+    cmds:
+      - task: test
+
+  # -- Maintenance
+
+  delete-snapshots:
+    aliases: [clean]
+    desc: Safely delete a dated dotfile backup snapshot
+    vars:
+      SNAPSHOT_DIR: '{{.XDG_CACHE_HOME}}/snapshots/dotfiles'
+    requires:
+      vars: [DATE, XDG_CACHE_HOME]
+    preconditions:
+      - sh: .github/scripts/delete-snapshot.sh --check '{{.SNAPSHOT_DIR}}' '{{.DATE}}'
+        msg: 'Invalid or missing snapshot {{.SNAPSHOT_DIR}}/{{.DATE}} (expected YYYY-MM-DD or YYYY-MM-DD/HH-MM-SS)'
+    prompt: Delete dotfile snapshot {{.SNAPSHOT_DIR}}/{{.DATE}}?
+    cmds:
+      - .github/scripts/delete-snapshot.sh '{{.SNAPSHOT_DIR}}' '{{.DATE}}'
 
   brewfile:
-    desc: Write all installed casks/formulae/images/taps into a Brewfile 
+    desc: Write installed Homebrew/MAS/VS Code packages into a Brewfile
     summary: |
-      Write all installed casks/formulae/images/taps into a Brewfile
+      Write installed taps, formulae, casks, MAS apps, and VS Code extensions
+      into a Brewfile while excluding non-Homebrew runtimes (go, uv, npm).
 
-      If FILE is provided, will overwrite an existing Brewfile. If FILE is 
-      not provided, will pipe Brewfile to stdout.
-    
+      If FILE is provided, overwrites an existing Brewfile. If FILE is not
+      provided, writes the Brewfile to stdout.
     cmds:
-      - brew bundle dump --file={{.FILE | default "-"}} --force
-    preconditions:
-      - command -v brew
+      - task: brew:bundle:dump
+        vars:
+          { FLAGS: --no-go --no-uv --no-npm, FILE: '{{.FILE | default "-"}}' }
 
   installer:
-    cmds:
-      - chezmoi generate install-init-shell.sh {{.GITHUB_USERNAME}}
+    desc: Generate a chezmoi install-init-shell.sh script for a GitHub user
     requires:
       vars: [GITHUB_USERNAME]
+    cmds:
+      - task: chezmoi:generate:installer
+        vars: { GITHUB_USERNAME: '{{.GITHUB_USERNAME}}' }
 
   stanford-krb5:
-    desc: Download Stanford kerberos config file
-    vars:
-      URL: https://web.stanford.edu/dept/its/support/kerberos/dist/krb5.conf
+    desc: Download Stanford Kerberos config file
     cmds:
-      - curl -o {{.FILE | default "home/kerberos/stanford_krb5.conf"}} {{.URL}}
+      - task: curl:download
+        vars:
+          URL: https://web.stanford.edu/dept/its/support/kerberos/dist/krb5.conf
+          OUT: '{{.FILE | default "home/kerberos/stanford_krb5.conf"}}'

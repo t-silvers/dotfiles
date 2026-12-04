@@ -1,0 +1,17 @@
+min_version = "2026.9.7"
+
+[tools]
+bats = "1.13.0"                    # Using flags on `run` requires at least BATS_VERSION=1.5.0.
+biome = "2.6.9"
+chezmoi = "2.74.2"
+jactionlint = "2.7.0"
+"pypi:check-jsonschema" = "0.40.0"
+shellcheck = "0.11.0"
+task = "3.55.0"
+uv = "0.13.10"
+
+[settings]
+experimental = true
+
+[settings.pypi]
+uvx = true

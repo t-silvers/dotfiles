@@ -1,17 +1,13 @@
 {{/* from twpayne/dotfiles/home/.chezmoiexternal.toml.tmpl */}}
-{{- $fontDir := "" }}
-{{- if eq .chezmoi.os "darwin" }}
-{{-   $fontDir = "Library/Fonts" }}
-{{- else if eq .chezmoi.os "linux" }}
-{{-   $fontDir = ".local/share/fonts" }}
-{{- end }}
+{{- if eq .chezmoi.os "linux" }}
 {{- range (list
            "MesloLGS NF Regular.ttf"
            "MesloLGS NF Bold.ttf"
            "MesloLGS NF Italic.ttf"
            "MesloLGS NF Bold Italic.ttf") }}
-["{{ $fontDir }}/{{ . }}"]
+[".local/share/fonts/{{ . }}"]
     type = "file"
-    url = "https://github.com/romkatv/powerlevel10k-media/raw/master/{{ . }}"
+    url = "{{ $.urls.fonts }}/raw/master/{{ . }}"
     refreshPeriod = "168h"
+{{- end }}
 {{- end }}

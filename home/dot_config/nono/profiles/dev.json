@@ -1,0 +1,8 @@
+{
+  "extends": "mise-dev",
+  "meta": {
+    "name": "dev",
+    "version": "1",
+    "description": "MacBook development profile extending mise-dev"
+  }
+}

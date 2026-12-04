@@ -1,0 +1,39 @@
+{
+  "files": {
+    "includes": [
+      "**",
+      "!!.git",
+      "!!.task",
+      "!!.dev",
+      "!!openspec",
+      "!!.NOTES.md"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf"
+  },
+  "yaml": {
+    "formatter": {
+      "quoteStyle": "single",
+      "lineWidth": 80
+    }
+  },
+  "markdown": {
+    "formatter": {
+      "formatEmbeds": false
+    }
+  },
+  "linter": {
+    "rules": {
+      "nursery": {
+        "noDuplicateMapKeys": "error",
+        "noYamlBooleanKeys": "error",
+        "noYamlEmptyMapKeys": "error",
+        "noYamlEmptyMapValues": "error",
+        "noYamlEmptySequenceEntries": "error"
+      }
+    }
+  }
+}

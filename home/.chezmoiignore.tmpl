@@ -1,9 +1,13 @@
 kerberos
 software.json
 
+.config/mise/README.md
+
 {{- if ne .shell "zsh" }}
+.zshenv
 .zprofile
 .zshrc
+.zlogout
 {{- end }}
 
 {{- if ne .shell "bash" }}
@@ -13,8 +17,20 @@ software.json
 {{- if not .havesudo }}
 .config/homebrew
 .chezmoiscripts/*homebrew*
+.chezmoiscripts/*krb5*
 {{- end }}
 
 {{- if ne .chezmoi.os "darwin" }}
 Developer
+.chezmoiscripts/*notion*
+{{- end }}
+
+{{- if or (ne .chezmoi.os "darwin") (get . "testing" | default false) }}
+.netrc
+{{- end }}
+
+{{- if ne .hostname "macbook-air-m2" }}
+.config/nono
+.config/nono/profiles
+.config/nono/profiles/dev.json
 {{- end }}
