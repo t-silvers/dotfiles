@@ -7,7 +7,7 @@ min_version = "2026.9.7"
 "cargo:navi" = { version = "latest", os = ["darwin"] }
 # asdf:imagemagick fails with error
 "conda:imagemagick" = { version = "latest", os = ["darwin"] }
-"github:Fission-AI/OpenSpec" = { version = "latest", version_prefix = "@fission-ai/openspec@", github_attestations = false }
+"github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
 "pypi:black" = "latest"
 "pypi:check-jsonschema" = "latest"
 "pypi:copier" = "latest"
@@ -100,4 +100,4 @@ prune_after = "24h"
 
 [env]
 OPENSPEC_TELEMETRY = "0"
-UV_PYTHON = { value = "{{ tools.python.path }}", tools = true }
+UV_PYTHON_PREFERENCE = "only-system"
