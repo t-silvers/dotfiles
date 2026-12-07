@@ -20,11 +20,13 @@ setup_file() {
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
         --override-data '{"hostname":"macbook-air-m2"}' managed
     [[ "$output" == *'.config/nono/profiles/dev.json'* ]]
+    [[ "$output" == *'.gemini/config/skills.json'* ]]
     [[ "$output" != *'.config/mise/README.md'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
         --override-data '{"hostname":"raven","havesudo":false,"shell":"bash","chezmoi":{"os":"linux"}}' managed
     [[ "$output" != *'.config/nono'* ]]
+    [[ "$output" != *'.gemini'* ]]
     [[ "$output" != *'.config/homebrew'* ]]
     [[ "$output" != *'.netrc'* ]]
     [[ "$output" != *'Developer'* ]]
