@@ -18,7 +18,7 @@ setup_file() {
     [[ "$output" == *'hostname = "raven"'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
-        --override-data '{"hostname":"macbook-air-m2"}' managed
+        --override-data '{"hostname":"macbook-air-m2","chezmoi":{"os":"darwin"}}' managed
     [[ "$output" == *'.config/nono/profiles/dev.json'* ]]
     [[ "$output" == *'.gemini/config/skills.json'* ]]
     [[ "$output" != *'.config/mise/README.md'* ]]
