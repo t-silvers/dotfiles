@@ -1,8 +1,9 @@
-name: 'CI'
+name: CI
 
 'on':
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request: {}
 
 concurrency:
@@ -13,41 +14,27 @@ permissions:
   contents: read
 
 jobs:
+  workflow-security:
+    uses: t-silvers/github-actions/.github/workflows/reusable-workflow-security.yml@f99dcce4d16d9f2ccd9a56b40c29786e56d977a3 # v0.4.0
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      TASK_REMOTE_TRUSTED_HOSTS: github.com,raw.githubusercontent.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: 'Audit workflows with zizmor'
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          online-audits: true
-          strict-collection: true
-          advanced-security: false
-          annotations: true
-          fail-on-no-inputs: false
-
-      - name: 'Lint workflows with jactionlint'
-        uses: jdx/jactionlint@1342457921f4894b882889c5beaa42ff39d417e4 # v2.7.0
-        with:
-          annotations: true
-          advanced-security: false
-
-      - name: 'Install zsh'
+      - name: Install zsh
         run: sudo apt-get update && sudo apt-get install -y zsh
 
-      - name: 'Install repo tools via mise'
+      - name: Install repo tools via mise
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
-      - name: 'Lint'
+      - name: Lint
         run: task lint
 
-      - name: 'Test'
+      - name: Test
         run: |
           umask 022
           task test

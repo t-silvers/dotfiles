@@ -66,6 +66,7 @@ setup_file() {
             execute-template --file -- "$ROOT/home/dot_${f}.tmpl" > "$zdot/.$f"
     done
 
+    # shellcheck disable=SC2016
     run -0 --separate-stderr env -u EDITOR -u VSCODE_INJECTION HOME="$fake_home" ZDOTDIR="$zdot" \
         PATH=/usr/bin:/bin zsh -u -d -l -c 'printf "%s\n" "$EDITOR"'
     [ "$output" = 'vi' ]
@@ -87,10 +88,12 @@ setup_file() {
         execute-template '{{ template "startup/rc" (merge (dict "shell" "bash" "os" "linux" "hostname" "raven" "brew" "") .tools) }}' \
         > "$rc"
 
+    # shellcheck disable=SC2016
     run -0 env -u XDG_CACHE_HOME bash --noprofile --norc -c 'source "$1"; printf "%s\n" "$XDG_CACHE_HOME"' -- "$profile"
     [ "$output" = "/ptmp/$USER/.cache" ]
-    ! grep -Eq 'Visual Studio|lmstudio' "$profile"
+    run ! grep -Eq 'Visual Studio|lmstudio' "$profile"
 
+    # shellcheck disable=SC2016
     run -0 --separate-stderr bash --noprofile --norc -c 'source "$1"' -- "$rc"
     [ -z "$output" ]
     [ -z "$stderr" ]

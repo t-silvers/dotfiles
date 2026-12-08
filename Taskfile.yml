@@ -1,39 +1,38 @@
 version: '3'
 
-vars:
-  TASKFILES: https://raw.githubusercontent.com/t-silvers/taskfiles/ca46021b1a4831ed7e09929cba633d5588a4ea37/taskfiles
-
-includes:
-  bats:
-    taskfile: '{{.TASKFILES}}/tools/bats/Taskfile.yml'
-    vars: { TESTS: 'tests/unit/*.bats' }
-    internal: true
-  brew:
-    taskfile: '{{.TASKFILES}}/tools/homebrew/Taskfile.yml'
-    internal: true
-  chezmoi:
-    taskfile: '{{.TASKFILES}}/tools/chezmoi/Taskfile.yml'
-    internal: true
-  curl:
-    taskfile: '{{.TASKFILES}}/tools/curl/Taskfile.yml'
-    internal: true
-  format-lint:
-    taskfile: '{{.TASKFILES}}/presets/format-lint/Taskfile.yml'
-    internal: true
-
 tasks:
   # -- Daily operations
 
   update:
     desc: Pull and apply remote updates into destination
+    interactive: true
+    deps: [update:clean]
     cmds:
-      - task: chezmoi:update
+      - chezmoi update --init
 
   update:interactive:
-    aliases: [update-i]
     desc: Pull remote updates, preview diff, and prompt before chezmoi apply
+    aliases: [update-i]
+    interactive: true
+    prompt: Apply changes from remote?
+    deps: [update:preview]
     cmds:
-      - task: chezmoi:update:interactive
+      - chezmoi apply --init
+
+  update:clean:
+    internal: true
+    preconditions:
+      - sh: chezmoi git -- rev-parse --is-inside-work-tree >/dev/null 2>&1
+        msg: Chezmoi working tree is missing or not a git repository
+      - sh: test -z "$(chezmoi git -- status --porcelain)"
+        msg: Chezmoi working tree has uncommitted changes; reconcile or reset it first
+
+  update:preview:
+    internal: true
+    deps: [update:clean]
+    cmds:
+      - chezmoi git -- pull --ff-only
+      - chezmoi diff
 
   diff:
     desc: Preview diff between dev source and destination
@@ -43,30 +42,31 @@ tasks:
       - chezmoi --source . --refresh-externals=never diff
 
   apply:dry-run:
-    aliases: [dry-run]
     desc: Dry-run chezmoi apply from dev source without modifying destination
+    aliases: [dry-run]
     env: { SMOKE: '1' }
     cmds:
       - chezmoi --source . --refresh-externals=never apply --dry-run --verbose --force
 
   execute-template:
-    aliases: [render, render-file]
     desc: Execute a chezmoi template from dev source to stdout
+    aliases: [render, render-file]
     env: { SMOKE: '1' }
     vars:
       FILE: '{{.FILE | default .CLI_ARGS}}'
     preconditions:
-      - sh: test -f '{{.FILE}}'
+      - sh: test -f {{.FILE | shellQuote}}
         msg: 'Template {{.FILE}} not found (pass FILE=<path> or -- <path>)'
     cmds:
-      - chezmoi --source . --refresh-externals=never execute-template --file -- '{{.FILE}}'
+      - chezmoi --source . --refresh-externals=never execute-template --file -- {{.FILE | shellQuote}}
 
   # -- Verification
 
   format:
     desc: Format tracked files and mise configs
     cmds:
-      - task: format-lint:format
+      - biome format --write
+      - mise fmt
       - task: format:home:mise
 
   format:home:mise:
@@ -79,10 +79,13 @@ tasks:
 
   lint:
     desc: Lint tracked files, schemas, shell scripts, and mise configs
-    deps:
-      - format-lint:lint
-      - lint:shell
-      - lint:home:mise
+    cmds:
+      - biome ci
+      - check-jsonschema -v --builtin-schema vendor.taskfile Taskfile.yml
+      - check-jsonschema -v --builtin-schema vendor.renovate renovate.json
+      - mise fmt --check
+      - task: lint:shell
+      - task: lint:home:mise
 
   lint:shell: .github/scripts/lint-shell.sh .
 
@@ -96,11 +99,11 @@ tasks:
   test:
     desc: Run Bats unit tests
     cmds:
-      - task: bats:test
+      - bats tests/unit/*.bats {{.CLI_ARGS}}
 
   check:
-    aliases: [test:ci]
     desc: Run lint, dry-run apply, and unit tests
+    aliases: [test:ci]
     deps: [lint, apply:dry-run]
     cmds:
       - task: test
@@ -108,18 +111,18 @@ tasks:
   # -- Maintenance
 
   delete-snapshots:
-    aliases: [clean]
     desc: Safely delete a dated dotfile backup snapshot
+    aliases: [clean]
+    prompt: Delete dotfile snapshot {{.SNAPSHOT_DIR}}/{{.DATE}}?
     vars:
       SNAPSHOT_DIR: '{{.XDG_CACHE_HOME}}/snapshots/dotfiles'
     requires:
       vars: [DATE, XDG_CACHE_HOME]
     preconditions:
-      - sh: .github/scripts/delete-snapshot.sh --check '{{.SNAPSHOT_DIR}}' '{{.DATE}}'
+      - sh: .github/scripts/delete-snapshot.sh --check {{.SNAPSHOT_DIR | shellQuote}} {{.DATE | shellQuote}}
         msg: 'Invalid or missing snapshot {{.SNAPSHOT_DIR}}/{{.DATE}} (expected YYYY-MM-DD or YYYY-MM-DD/HH-MM-SS)'
-    prompt: Delete dotfile snapshot {{.SNAPSHOT_DIR}}/{{.DATE}}?
     cmds:
-      - .github/scripts/delete-snapshot.sh '{{.SNAPSHOT_DIR}}' '{{.DATE}}'
+      - .github/scripts/delete-snapshot.sh {{.SNAPSHOT_DIR | shellQuote}} {{.DATE | shellQuote}}
 
   brewfile:
     desc: Write installed Homebrew/MAS/VS Code packages into a Brewfile
@@ -130,22 +133,16 @@ tasks:
       If FILE is provided, overwrites an existing Brewfile. If FILE is not
       provided, writes the Brewfile to stdout.
     cmds:
-      - task: brew:bundle:dump
-        vars:
-          { FLAGS: --no-go --no-uv --no-npm, FILE: '{{.FILE | default "-"}}' }
+      - brew bundle dump --file={{.FILE | default "-" | shellQuote}} --force --no-go --no-uv --no-npm
 
   installer:
     desc: Generate a chezmoi install-init-shell.sh script for a GitHub user
     requires:
       vars: [GITHUB_USERNAME]
     cmds:
-      - task: chezmoi:generate:installer
-        vars: { GITHUB_USERNAME: '{{.GITHUB_USERNAME}}' }
+      - chezmoi generate install-init-shell.sh {{.GITHUB_USERNAME | shellQuote}}
 
   stanford-krb5:
     desc: Download Stanford Kerberos config file
     cmds:
-      - task: curl:download
-        vars:
-          URL: https://web.stanford.edu/dept/its/support/kerberos/dist/krb5.conf
-          OUT: '{{.FILE | default "home/kerberos/stanford_krb5.conf"}}'
+      - curl -fsSL https://web.stanford.edu/dept/its/support/kerberos/dist/krb5.conf -o {{.FILE | default "home/kerberos/stanford_krb5.conf" | shellQuote}}
