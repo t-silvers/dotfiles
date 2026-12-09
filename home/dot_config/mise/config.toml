@@ -31,7 +31,7 @@ fnox = { version = "latest", os = ["darwin"] }
 fzf = "latest"
 gh = { version = "latest", os = ["linux"] }
 gitleaks = { version = "latest", os = ["darwin"] }
-go = { version = "1.21", os = ["darwin"] }
+go = { version = "1.27", os = ["darwin"] }
 gomplate = { version = "latest", os = ["darwin"] }
 hyperfine = { version = "latest", os = ["darwin"] }
 jactionlint = "latest"
@@ -72,13 +72,16 @@ download_cache_max_size = "1GiB"
 experimental = true
 fetch_remote_versions_timeout = "30s"
 http_timeout = "30s"
-idiomatic_version_file_enable_tools = ["python"]
+idiomatic_version_file_enable_tools = ["go", "python"]
 jobs = 2
 lockfile_platforms = ["macos-arm64", "linux-x64"]
 minimum_release_age = "30d"
 minimum_release_age_excludes = ["github:Fission-AI/OpenSpec"]
 raw = false
-trusted_config_paths = ["~/Developer/projects"]
+trusted_config_paths = [
+  "~/Developer/projects",
+  "~/.gemini/antigravity/worktrees",
+]
 verbose = false
 yes = false
 
@@ -99,5 +102,6 @@ auto_prune = true
 prune_after = "24h"
 
 [env]
+GOTOOLCHAIN = "local"
 OPENSPEC_TELEMETRY = "0"
 UV_PYTHON_PREFERENCE = "only-system"
