@@ -8,12 +8,17 @@ min_version = "2026.9.7"
 # asdf:imagemagick fails with error
 "conda:imagemagick" = { version = "latest", os = ["darwin"] }
 "github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
+"github:joshrotenberg/adrs" = "latest"
+"github:steveyegge/beads" = { version = "latest", github_attestations = false }
 "go:github.com/t-silvers/plumb/cmd/plumb" = "latest"
+"npm:jscpd" = "latest"
 "pypi:black" = "latest"
 "pypi:check-jsonschema" = "latest"
 "pypi:copier" = "latest"
 "pypi:csvkit" = "latest"
+"pypi:deptry" = "latest"
 "pypi:devpi-server" = { version = "latest", os = ["darwin"] }
+"pypi:habit-hooks" = { version = "latest", with = ["habit-hooks-python"] }
 "pypi:httpie/cli" = "latest"
 "pypi:pyscaffold" = "latest"
 "pypi:tox" = { version = "latest", os = ["darwin"] }
