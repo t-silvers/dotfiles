@@ -11,6 +11,7 @@ min_version = "2026.9.7"
 "github:joshrotenberg/adrs" = "latest"
 "github:steveyegge/beads" = { version = "latest", github_attestations = false }
 "go:github.com/t-silvers/plumb/cmd/plumb" = "latest"
+"npm:@clawdbot/lobster" = "latest"
 "npm:jscpd" = "latest"
 "pypi:black" = "latest"
 "pypi:check-jsonschema" = "latest"
