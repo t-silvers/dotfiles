@@ -18,6 +18,7 @@ min_version = "2026.9.7"
 "pypi:tox" = { version = "latest", os = ["darwin"] }
 antigravity-cli = { version = "latest", os = ["darwin"] }
 apm = "latest"
+ast-grep = "latest"
 bats = "latest"
 biome = "latest"
 chezmoi = "latest"
