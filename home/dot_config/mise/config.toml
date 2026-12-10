@@ -8,6 +8,7 @@ min_version = "2026.9.7"
 # asdf:imagemagick fails with error
 "conda:imagemagick" = { version = "latest", os = ["darwin"] }
 "github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
+"go:github.com/t-silvers/plumb/cmd/plumb" = "latest"
 "pypi:black" = "latest"
 "pypi:check-jsonschema" = "latest"
 "pypi:copier" = "latest"
@@ -77,7 +78,10 @@ idiomatic_version_file_enable_tools = ["go", "python"]
 jobs = 2
 lockfile_platforms = ["macos-arm64", "linux-x64"]
 minimum_release_age = "30d"
-minimum_release_age_excludes = ["github:Fission-AI/OpenSpec"]
+minimum_release_age_excludes = [
+  "github:Fission-AI/OpenSpec",
+  "go:github.com/t-silvers/plumb/cmd/plumb",
+]
 raw = false
 trusted_config_paths = [
   "~/Developer/projects",
