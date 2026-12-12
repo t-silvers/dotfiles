@@ -48,7 +48,7 @@ lychee = "latest"
 miller = { version = "latest", os = ["darwin"] }
 navi = { version = "latest", os = ["linux"] }
 node = "26.7"
-nono = { version = "0.82.0", os = ["darwin"] }
+nono = { version = "latest", os = ["darwin"] }
 oh-my-posh = { version = "latest", os = ["linux"] }
 ollama = { version = "latest", os = ["darwin"] }
 pandoc = "latest"

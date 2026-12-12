@@ -5,3 +5,5 @@
 !.gitignore
 !.gitkeep
 openspec/
+mise.local.toml
+mise.*.local.toml

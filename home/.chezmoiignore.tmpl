@@ -23,9 +23,6 @@ software.json
 {{- if ne .chezmoi.os "darwin" }}
 Developer
 .chezmoiscripts/*notion*
-.gemini
-.gemini/config
-.gemini/config/skills.json
 {{- end }}
 
 {{- if or (ne .chezmoi.os "darwin") (get . "testing" | default false) }}

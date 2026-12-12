@@ -76,3 +76,14 @@ z() {
     [ -n "$destination" ] || return
     builtin cd -- "$destination" || return
 }
+
+{{- if eq .shell "zsh" }}
+if [ -r "${ZDOTDIR:-$HOME}/.zshrc.local" ]; then
+    source "${ZDOTDIR:-$HOME}/.zshrc.local"
+fi
+{{- else if eq .shell "bash" }}
+if [ -r "$HOME/.bashrc.local" ]; then
+    # shellcheck disable=SC1091
+    source "$HOME/.bashrc.local"
+fi
+{{- end }}
