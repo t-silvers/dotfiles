@@ -20,12 +20,17 @@ setup_file() {
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
         --override-data '{"hostname":"macbook-air-m2","chezmoi":{"os":"darwin"}}' managed
     [[ "$output" == *'.config/nono/profiles/dev.json'* ]]
+    [[ "$output" == *'.apm/apm.yml'* ]]
+    [[ "$output" == *'.codex/hooks.json'* ]]
+    [[ "$output" == *'.gemini/config/hooks.json'* ]]
     [[ "$output" != *'.gemini/config/skills.json'* ]]
     [[ "$output" != *'.config/mise/README.md'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
         --override-data '{"hostname":"raven","havesudo":false,"shell":"bash","chezmoi":{"os":"linux"}}' managed
     [[ "$output" != *'.config/nono'* ]]
+    [[ "$output" != *'.apm'* ]]
+    [[ "$output" != *'.codex'* ]]
     [[ "$output" != *'.gemini'* ]]
     [[ "$output" != *'.config/homebrew'* ]]
     [[ "$output" != *'.netrc'* ]]
