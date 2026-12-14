@@ -115,9 +115,10 @@ tasks:
     aliases: [clean]
     prompt: Delete dotfile snapshot {{.SNAPSHOT_DIR}}/{{.DATE}}?
     vars:
-      SNAPSHOT_DIR: '{{.XDG_CACHE_HOME}}/snapshots/dotfiles'
+      CACHE_HOME: '{{.XDG_CACHE_HOME | default (printf "%s/.cache" .HOME)}}'
+      SNAPSHOT_DIR: '{{.CACHE_HOME}}/snapshots/dotfiles'
     requires:
-      vars: [DATE, XDG_CACHE_HOME]
+      vars: [DATE]
     preconditions:
       - sh: .github/scripts/delete-snapshot.sh --check {{.SNAPSHOT_DIR | shellQuote}} {{.DATE | shellQuote}}
         msg: 'Invalid or missing snapshot {{.SNAPSHOT_DIR}}/{{.DATE}} (expected YYYY-MM-DD or YYYY-MM-DD/HH-MM-SS)'

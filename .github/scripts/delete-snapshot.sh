@@ -36,7 +36,7 @@ if [[ "$root_real" == "/" ]]; then
   exit 1
 fi
 target_path="$snapshot_root/$snapshot_date"
-if [[ ! -e "$target_path" ]]; then
+if [[ -L "$target_path" || ! -e "$target_path" ]]; then
   echo "Snapshot must be an existing directory inside the snapshot root." >&2
   exit 1
 fi

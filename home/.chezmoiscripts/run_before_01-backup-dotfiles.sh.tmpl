@@ -5,9 +5,12 @@ set -euo pipefail
 # shellcheck disable=SC1091
 source "$CHEZMOI_SOURCE_DIR/../utils.sh"
 
+check_xdg_home_dirs
+{{ template "startup/xdg" . }}
+
 CHEZMOI_BIN="${CHEZMOI_EXECUTABLE:-chezmoi}"
 DEST_DIR="${CHEZMOI_DEST_DIR:-$HOME}"
-SNAPSHOT_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/snapshots/dotfiles/"
+SNAPSHOT_ROOT="$XDG_CACHE_HOME/snapshots/dotfiles/"
 mkdir -p "$SNAPSHOT_ROOT"
 info "Number of snapshots: $(
   find "$SNAPSHOT_ROOT" -mindepth 2 -maxdepth 2 -type d |

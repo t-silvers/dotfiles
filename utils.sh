@@ -26,16 +26,57 @@ have_sudo() {
     info "User ${USER:-unknown} has sudo"
 }
 
-http_request_succeeded() {
-    local code curl_status=0
-    local url="$1"
-    shift
-    # Use --out-null instead of -o if curl >= 8.16
-    code="$(curl -s -w '%{response_code}\n' "$url" -o /dev/null)" || curl_status=$?
-    if [ "$curl_status" -ne 0 ]; then
-        err "$* (curl exit $curl_status)."
+_xdg_resolve_path() {
+    local p="$1" tail=""
+    while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do
+        p="${p%/}"
+    done
+    while [ ! -e "$p" ] && [ "$p" != "/" ] && [ "$p" != "." ]; do
+        tail="/${p##*/}$tail"
+        case "$p" in
+            */*)
+                p="${p%/*}"
+                while [ "$p" != "/" ] && [ "${p%/}" != "$p" ]; do
+                    p="${p%/}"
+                done
+                [ -n "$p" ] || p="/"
+                ;;
+            *)
+                p="."
+                ;;
+        esac
+    done
+    if [ -d "$p" ]; then
+        p="$(cd -- "$p" && pwd -P)"
     fi
-    if [ "$code" != "200" ]; then
-        err "$* (HTTP $code)."
+    if [ "$p" = "/" ] && [ -z "$tail" ]; then
+        printf '/\n'
+    else
+        printf '%s%s\n' "${p%/}" "$tail"
+    fi
+}
+
+check_xdg_home_dirs() {
+    local -a conflicts=() conflict_vars=()
+    local pair var suffix actual expected
+
+    for pair in \
+        "XDG_CONFIG_HOME:.config" \
+        "XDG_DATA_HOME:.local/share" \
+        "XDG_STATE_HOME:.local/state"; do
+        var="${pair%%:*}"
+        suffix="${pair#*:}"
+        actual="${!var:-}"
+        [ -n "$actual" ] || continue
+        expected="${HOME%/}/$suffix"
+        if [ "$(_xdg_resolve_path "$actual")" = "$(_xdg_resolve_path "$expected")" ]; then
+            continue
+        fi
+        conflicts+=("$var=$actual (expected $expected)")
+        conflict_vars+=("$var")
+    done
+
+    if [ "${#conflicts[@]}" -gt 0 ]; then
+        err "Conflicting XDG environment detected: ${conflicts[*]}. These dotfiles deploy to \$HOME/.config and \$HOME/.local/{share,state}; run 'unset ${conflict_vars[*]}' before setup."
     fi
 }
