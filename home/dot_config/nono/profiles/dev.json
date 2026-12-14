@@ -3,6 +3,6 @@
   "meta": {
     "name": "dev",
     "version": "1",
-    "description": "MacBook development profile extending mise-dev"
+    "description": "macOS development profile extending mise-dev"
   }
 }

@@ -14,11 +14,23 @@
     "task": "task",
     "zoxide": "zoxide"
   },
-  "macbook-air-m2": {
+  "darwin": {
+    "code": "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+  },
+  "darwin-arm64": {
     "brew": "/opt/homebrew/bin/brew",
-    "code": "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code",
     "gh": "/opt/homebrew/bin/gh",
     "mise": "/opt/homebrew/bin/mise",
-    "notion_cli": "/opt/homebrew/bin/ntn"
+    "notion_cli": "/opt/homebrew/bin/ntn",
+    "ohmyposh": "/opt/homebrew/bin/oh-my-posh",
+    "rclone": "/opt/homebrew/bin/rclone"
+  },
+  "darwin-amd64": {
+    "brew": "/usr/local/bin/brew",
+    "gh": "/usr/local/bin/gh",
+    "mise": "/usr/local/bin/mise",
+    "notion_cli": "/usr/local/bin/ntn",
+    "ohmyposh": "/usr/local/bin/oh-my-posh",
+    "rclone": "/usr/local/bin/rclone"
   }
 }

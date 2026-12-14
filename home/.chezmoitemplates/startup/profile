@@ -3,15 +3,15 @@
 {{- end }}
 {{- if and (eq .os "darwin") (ne (.code | dir) ".") }}
 # Add Visual Studio Code (code)
-export PATH="$PATH:{{ .code | dir }}"
-{{- end }}
-export EDITOR="${EDITOR:-vi}"
-if [ "${VSCODE_INJECTION:-}" = "1" ] && command -v code &> /dev/null; then
-    export EDITOR='code --wait'
+vscode_bin={{ .code | dir | shellQuote }}
+if [ -d "$vscode_bin" ] && [[ ":$PATH:" != *":$vscode_bin:"* ]]; then
+    export PATH="$PATH:$vscode_bin"
 fi
+unset vscode_bin
+{{- end }}
 {{- if .brew }}
 if command -v {{ regexReplaceAllLiteral "^~/" .brew "$HOME/" | quote }} &> /dev/null; then
-    eval "$({{ regexReplaceAllLiteral "^~/" .brew "$HOME/" | quote }} shellenv)"
+    eval "$({{ regexReplaceAllLiteral "^~/" .brew "$HOME/" | quote }} shellenv {{ .shell }})"
 fi
 {{- end }}
 
@@ -20,6 +20,10 @@ if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
 fi
 if command -v {{ regexReplaceAllLiteral "^~/" .mise "$HOME/" | quote }} &> /dev/null; then
     eval "$({{ regexReplaceAllLiteral "^~/" .mise "$HOME/" | quote }} activate {{ .shell }} --shims)"
+fi
+export EDITOR="${EDITOR:-vi}"
+if [ "${VSCODE_INJECTION:-}" = "1" ] && command -v code &> /dev/null; then
+    export EDITOR='code --wait'
 fi
 {{- if eq .shell "bash" }}
 

@@ -15,8 +15,6 @@ software.json
 {{- end }}
 
 {{- if not .havesudo }}
-.config/homebrew
-.chezmoiscripts/*homebrew*
 .chezmoiscripts/*krb5*
 {{- end }}
 
@@ -25,6 +23,8 @@ Developer
 .apm
 .codex
 .gemini
+.config/homebrew
+.chezmoiscripts/*homebrew*
 .chezmoiscripts/*notion*
 {{- end }}
 
@@ -36,4 +36,5 @@ Developer
 .config/nono
 .config/nono/profiles
 .config/nono/profiles/dev.json
+.chezmoiscripts/*setup-ssh-keys*
 {{- end }}

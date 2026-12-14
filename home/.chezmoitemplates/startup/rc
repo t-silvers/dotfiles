@@ -13,7 +13,7 @@ export TMPPREFIX="${TMPPREFIX:-$TMP/bash}"
 export TMPDIR="$TMPPREFIX.${RANDOM}${RANDOM}${RANDOM}"
 mkdir -p "$TMPDIR"
 chmod 0700 "$TMPDIR"
-trap 'rm -rf -- "${TMPDIR:?}"' ABRT EXIT HUP INT QUIT
+trap 'rm -rf -- "${TMPDIR:?}"' EXIT HUP TERM
 
 export MPCDF_DISABLE_MODULE_AVAIL_HINT=1
 module use --append "$HOME/soft/modules"
@@ -55,7 +55,7 @@ setopt noclobber
 
 {{- if eq .shell "bash" -}}
 {{   range $k, $m := $keyBindings }}
-bind '"{{ $k }}": {{ $m }}'
+bind '"{{ $k | replace "^[" "\\e" }}": {{ $m }}'
 {{   end }}
 {{- else if eq .shell "zsh" -}}
 {{   range $k, $m := $keyBindings -}}

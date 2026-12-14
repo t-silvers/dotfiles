@@ -1,17 +1,22 @@
 {{/* boolean feature tags */}}
 {{- $havesudo := false -}}
 {{- $headless := true -}}
-{{- $testing := false -}}
+{{- $testing := get . "testing" | default false -}}
 
 {{/* machine info */}}
-{{- $arch := output "uname" "-m" | trim -}}
+{{- $arch := .chezmoi.arch -}}
 {{- $hostname := .chezmoi.hostname | lower -}}
 {{- $os := .chezmoi.os -}}
 {{- $owner := "personal" -}}
 {{- $shell := env "SHELL" | default "/bin/sh" | base -}}
 
 {{- if eq .chezmoi.os "darwin" -}}
-{{-   $hostname = output "scutil" "--get" "LocalHostName" | trim | lower -}}
+{{-   if and (not $testing) (lookPath "scutil") -}}
+{{-     $local_hostname := output "sh" "-c" "scutil --get LocalHostName 2>/dev/null || true" | trim | lower -}}
+{{-     if $local_hostname -}}
+{{-       $hostname = $local_hostname -}}
+{{-     end -}}
+{{-   end -}}
 {{-   $headless = false -}}
 {{-   $havesudo = true -}}
 {{- end -}}
@@ -36,8 +41,10 @@
 {{/* dynamic settings */}}
 {{- $software_all := include "software.json" | fromJson -}}
 {{- $default_config := deepCopy (get $software_all "default" | default dict) -}}
-{{- $host_config := get $software_all $hostname | default dict -}}
-{{- $software_config := mergeOverwrite $default_config $host_config -}}
+{{- $os_config := deepCopy (get $software_all $os | default dict) -}}
+{{- $platform_config := deepCopy (get $software_all (printf "%s-%s" $os $arch) | default dict) -}}
+{{- $host_config := deepCopy (get $software_all $hostname | default dict) -}}
+{{- $software_config := mergeOverwrite $default_config $os_config $platform_config $host_config -}}
 
 [data]
     arch = {{ $arch | quote }}
@@ -55,7 +62,7 @@
 
 {{/* dynamic exec paths for tools */}}
 [data.tools]
-{{- if and ( $havesudo ) (eq .chezmoi.os "darwin" "linux") }}
+{{- if and $havesudo (eq .chezmoi.os "darwin") }}
     brew = {{ get $software_config "brew" | quote }}
 {{- end }}
     chezmoi = {{ get $software_config "chezmoi" | quote }}
@@ -76,8 +83,8 @@
         "mpiib_nextcloud", "mpimg_gdrive"
     ]{{/* configure remotes using .chezmoidata/rclone.toml */}}
 
-[hooks]
-
+{{- if eq .chezmoi.os "darwin" }}
 [hooks.read-source-state.pre]
     script = {{ joinPath .chezmoi.workingTree "setup-keychain.sh" | quote }}
     args = ["silvers:mpiib", "thosi:mpcdf"]
+{{- end }}
