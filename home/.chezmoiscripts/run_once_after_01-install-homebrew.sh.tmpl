@@ -5,9 +5,11 @@ set -euo pipefail
 # shellcheck disable=SC1091
 source "$CHEZMOI_SOURCE_DIR/../utils.sh"
 
-if command -v {{ .tools.brew | quote }} &> /dev/null; then
+if command -v {{ .tools.brew | shellQuote }} &> /dev/null; then
     info "Homebrew is installed ({{ .tools.brew }}). Doing nothing."
     exit 0
 fi
 info "Installing Homebrew (brew)"
-/bin/bash -c "$(curl -fsSL {{ .urls.homebrew.installer | quote }})"
+installer="$(curl -fsSL {{ .urls.homebrew.installer | shellQuote }})"
+[ -n "$installer" ] || err "Failed to download Homebrew installer."
+/bin/bash -c "$installer"

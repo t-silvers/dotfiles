@@ -5,14 +5,22 @@ set -euo pipefail
 # shellcheck disable=SC1091
 source "$CHEZMOI_SOURCE_DIR/../utils.sh"
 
-if ! command -v {{ .tools.notion_cli | quote }} &> /dev/null; then
-    err "Notion CLI not found ({{ .tools.notion_cli }}). Aborting."
+if ! command -v {{ .tools.notion_cli | shellQuote }} &> /dev/null; then
+    warn "Notion CLI not found ({{ .tools.notion_cli }}); skipping Notion login."
+    exit 0
 fi
 
-if {{ .tools.notion_cli | quote }} whoami &> /dev/null; then
+if {{ .tools.notion_cli | shellQuote }} whoami &> /dev/null; then
     info "Notion CLI is already authenticated. Doing nothing."
     exit 0
 fi
 
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+    warn "Notion CLI is not authenticated and no interactive TTY is available; run '{{ .tools.notion_cli }} login' manually."
+    exit 0
+fi
+
 info "Connecting the Notion CLI to your workspace"
-{{ .tools.notion_cli | quote }} login
+if ! {{ .tools.notion_cli | shellQuote }} login; then
+    warn "Notion CLI login did not complete; run '{{ .tools.notion_cli }} login' later."
+fi

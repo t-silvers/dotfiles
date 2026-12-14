@@ -7,14 +7,24 @@ set -euo pipefail
 # shellcheck disable=SC1091
 source "$CHEZMOI_SOURCE_DIR/../utils.sh"
 
-if ! command -v {{ .tools.brew | quote }} &> /dev/null; then
+{{ template "startup/xdg" . }}
+
+if ! command -v {{ .tools.brew | shellQuote }} &> /dev/null; then
     err "Homebrew not found ({{ .tools.brew }}). Aborting."
 fi
 
-if {{ .tools.brew | quote }} bundle check --no-upgrade --global &> /dev/null; then
+eval "$({{ .tools.brew | shellQuote }} shellenv bash)"
+{{- if and (eq .chezmoi.os "darwin") (ne (.tools.code | dir) ".") }}
+vscode_bin={{ .tools.code | dir | shellQuote }}
+if [[ ":$PATH:" != *":$vscode_bin:"* ]]; then
+    export PATH="$PATH:$vscode_bin"
+fi
+{{- end }}
+
+if {{ .tools.brew | shellQuote }} bundle check --no-upgrade --global &> /dev/null; then
     info "Everything installed and up-to-date. Doing nothing."
     exit 0
 fi
 
 info "Installing Homebrew packages"
-{{ .tools.brew | quote }} bundle install --global
+{{ .tools.brew | shellQuote }} bundle install --global

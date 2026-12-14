@@ -14,35 +14,31 @@ set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/utils.sh"
 
 ghname=
+branch=
 oflag=
-while getopts :g:o opt; do
+while getopts :b:g:o opt; do
 	case $opt in
+		b) branch="$OPTARG" ;;
 		g) ghname="$OPTARG" ;;
 		o) oflag=1 ;;
-		:|?) usage "[-g GITHUB_USERNAME] [-o]" ;;
+		:|?) usage "-g GITHUB_USERNAME [-b BRANCH] [-o]" ;;
 	esac >&2
 done
 shift "$((OPTIND - 1))"
 if [ "$#" -ne 0 ]; then
-	usage "[-g GITHUB_USERNAME] [-o]"
+	usage "-g GITHUB_USERNAME [-b BRANCH] [-o]"
 fi
 if [ ! "$ghname" ]; then
-	usage "[-g GITHUB_USERNAME]"
+	usage "-g GITHUB_USERNAME [-b BRANCH] [-o]"
 fi
 if [ "$oflag" ]; then
 	info "Using chezmoi init --one-shot"
 fi
 
-check_github_username() {
-    local name="$1"
-    http_request_succeeded \
-        "https://api.github.com/users/$name" \
-        "GitHub user $name not found"
-}
+check_xdg_home_dirs
 
 command -v curl &> /dev/null || err "curl not found"
 info "$(type curl)"
-check_github_username "$ghname"
 info "Args: GITHUB_USERNAME=$ghname"
 
 info "Running on $(uname -s)"
@@ -57,24 +53,34 @@ if [ "$(uname)" = 'Darwin' ]; then
 	fi
 fi
 
+chezmoi_init_args=(init)
+if [ "$oflag" ]; then
+	chezmoi_init_args+=(--one-shot)
+else
+	chezmoi_init_args+=(--apply)
+fi
+if [ -n "$branch" ]; then
+	info "Using branch: $branch"
+	chezmoi_init_args+=(--branch "$branch")
+fi
+chezmoi_init_args+=(-- "$ghname")
+
+if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+	export PATH="$HOME/.local/bin:$PATH"
+fi
+
 (cd "$HOME"
 if ! command -v chezmoi &> /dev/null; then
 	warn "Chezmoi not found"
 	info "Installing Chezmoi to $HOME/.local/bin and initializing dotfiles"
 	mkdir -p "$HOME/.local/bin"
-	if [ "$oflag" ]; then
-		sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init --one-shot "$ghname"
-	else
-		sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply "$ghname"
-	fi
+	installer="$(curl -fsLS https://get.chezmoi.io)"
+	[ -n "$installer" ] || err "Failed to download chezmoi installer."
+	sh -c "$installer" -- -b "$HOME/.local/bin" "${chezmoi_init_args[@]}"
 else
 	info "$(type chezmoi)"
 	info "Initializing dotfiles"
-	if [ "$oflag" ]; then
-		chezmoi init --one-shot "$ghname"
-	else
-		chezmoi init --apply "$ghname"
-	fi
+	chezmoi "${chezmoi_init_args[@]}"
 fi
 )
 

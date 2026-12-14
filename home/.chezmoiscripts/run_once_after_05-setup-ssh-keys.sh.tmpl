@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck disable=SC1091
+source "$CHEZMOI_SOURCE_DIR/../utils.sh"
+
+for tool in ssh-keygen ssh-copy-id; do
+    if ! command -v "$tool" &> /dev/null; then
+        err "$tool not found. Aborting."
+    fi
+done
+
+setup_ssh_keys() {
+    local identityfile="$1"
+    if [ -f "$identityfile" ]; then
+        info "Found identity file ($identityfile). Doing nothing."
+        return 0
+    fi
+
+    local comment="$2" jump_host="$3"
+    shift 3
+
+    if [ ! -t 0 ] || [ ! -t 1 ]; then
+        warn "SSH key ($identityfile) not found and no interactive TTY is available; generate it manually with 'ssh-keygen -t rsa -b 4096 -f $identityfile -C \"$comment\"' and upload with 'ssh-copy-id -i $identityfile.pub <host>'."
+        return 0
+    fi
+
+    add_key() {
+        local host="$1"
+        info "Adding public key to $host"
+        ssh-copy-id -o ConnectTimeout=10 -o ControlMaster=no -o ControlPersist=no \
+            -i "$identityfile.pub" -- "$host"
+    }
+
+    local ssh_dir
+    ssh_dir="$(dirname "$identityfile")"
+    install -d -m 0700 "$ssh_dir"
+    info "Generating SSH keys ($identityfile)"
+    ssh-keygen -t rsa -b 4096 -f "$identityfile" -C "$comment"
+
+    local -a failed_hosts=()
+    local jump_failed=0
+    local host
+    for host in "$@"; do
+        if [ "$jump_failed" -eq 1 ]; then
+            failed_hosts+=("$host")
+            continue
+        fi
+        if ! add_key "$host"; then
+            warn "Could not add public key to $host (skipping)."
+            failed_hosts+=("$host")
+            if [ -n "$jump_host" ] && [ "$host" = "$jump_host" ]; then
+                warn "Jump host $jump_host is unreachable; skipping remaining hosts behind it."
+                jump_failed=1
+            fi
+        fi
+    done
+
+    if [ "${#failed_hosts[@]}" -gt 0 ]; then
+        warn "Public key ($identityfile.pub) was not uploaded to: ${failed_hosts[*]}. Once on the institute network/VPN, run: ssh-copy-id -i $identityfile.pub <host>"
+    fi
+}
+
+info "Setting up auth for MPIMG"
+setup_ssh_keys \
+    {{ regexReplaceAllLiteral "^~/" .accounts.mpimg.identityfile "$HOME/" | quote }} \
+    "MPIMG geniux bohemianrhapsody likearollingstone godsavethequeen sympathyforthedevil folsomprisonblues elcattivo holidayincambodia" \
+    "geniux" \
+    geniux bohemianrhapsody likearollingstone godsavethequeen \
+        sympathyforthedevil folsomprisonblues elcattivo holidayincambodia
+
+info "Setting up auth for MPIIB"
+setup_ssh_keys \
+    {{ regexReplaceAllLiteral "^~/" .accounts.mpiib.identityfile "$HOME/" | quote }} \
+    "MPIIB logan-1 and meerkatze" \
+    "" \
+    logan-1 meerkatze
