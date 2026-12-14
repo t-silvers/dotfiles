@@ -32,7 +32,7 @@ Developer
 .netrc
 {{- end }}
 
-{{- if ne .hostname "macbook-air-m2" }}
+{{- if or (ne .chezmoi.os "darwin") (ne .owner "personal") }}
 .config/nono
 .config/nono/profiles
 .config/nono/profiles/dev.json

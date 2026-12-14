@@ -11,7 +11,9 @@ min_version = "2026.9.7"
 "github:joshrotenberg/adrs" = "latest"
 "github:quarto-dev/quarto-cli" = { version = "latest", platforms = { macos-arm64 = { asset_pattern = "*macos.tar.gz" }, macos-x64 = { asset_pattern = "*macos.tar.gz" }, linux-x64 = { asset_pattern = "*linux-amd64.tar.gz" }, linux-arm64 = { asset_pattern = "*linux-arm64.tar.gz" } } }
 "github:steveyegge/beads" = { version = "latest", github_attestations = false }
-"go:github.com/t-silvers/plumb/cmd/plumb" = "latest"
+"go:github.com/t-silvers/plumb/cmd/plumb" = { version = "latest", os = [
+  "darwin",
+] }
 "npm:@clawdbot/lobster" = "latest"
 "npm:jscpd" = "latest"
 "pypi:black" = "latest"

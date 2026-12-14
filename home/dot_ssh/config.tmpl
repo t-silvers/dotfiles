@@ -17,7 +17,7 @@ Host *
 
 {{ template "ssh/github" .accounts.github }}
 
-{{ if eq .hostname "macbook-air-m2" }}
+{{ if and (eq .chezmoi.os "darwin") (eq .owner "personal") }}
 {{ template "ssh/mpcdf" .accounts.mpcdf }}
 
 {{ template "ssh/mpiib" .accounts.mpiib }}

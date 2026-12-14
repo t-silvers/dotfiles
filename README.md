@@ -27,7 +27,7 @@ Run `task --list` for available tasks.
 
 - **Homebrew** (`home/dot_config/homebrew/Brewfile.tmpl`): macOS system packages, casks, Mac App Store apps, VS Code extensions, and bootstrap `brew`/`gh`/`mise`.
 - **mise** (`home/dot_config/mise/config.toml`): Cross-platform developer tools and runtimes (`os = ["darwin"]` for Mac-only tools, `os = ["linux"]` for cluster-only tools).
-- **APM & Agent Hooks** (`home/dot_apm/apm.yml`, `home/dot_codex/hooks.json`, `home/dot_gemini/config/hooks.json`): macOS-only minimal global agent control plane and `plumb` stop hooks (secret-free; install/sync registry MCPs manually with `fnox exec --redact -- apm install -g`).
+- **APM & Agent Hooks** (`home/dot_apm/apm.yml`, `home/dot_codex/hooks.json`, `home/dot_gemini/config/hooks.json`): macOS-only minimal global agent control plane and `plumb` stop hooks (secret-free; install/sync globally with `apm install -g`, or wrap with `fnox exec -- apm install -g` if secret-backed MCPs are added later).
 
 ## Troubleshooting
 
