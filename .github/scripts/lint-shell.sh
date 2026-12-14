@@ -9,7 +9,6 @@ scripts=(
   install.sh
   setup-keychain.sh
   utils.sh
-  home/.chezmoiscripts/run_before_01-backup-dotfiles.sh
   .github/scripts/*.sh
   tests/unit/*.bats
 )
@@ -34,36 +33,56 @@ shellcheck "${scripts[@]}"
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
-tmp_cfg="$tmp_dir/chezmoi.toml"
+darwin_cfg="$tmp_dir/chezmoi-darwin.toml"
+raven_cfg="$tmp_dir/chezmoi-raven.toml"
 
 SMOKE=1 chezmoi --source . --refresh-externals=never \
-  execute-template --init --file -- home/.chezmoi.toml.tmpl \
-  > "$tmp_cfg"
+  execute-template --init \
+  --override-data '{"testing":true,"chezmoi":{"os":"darwin","arch":"arm64","hostname":"mac-studio-m5"}}' \
+  --file -- home/.chezmoi.toml.tmpl \
+  > "$darwin_cfg"
+
+SMOKE=1 chezmoi --source . --refresh-externals=never \
+  execute-template --init \
+  --override-data '{"testing":true,"chezmoi":{"os":"linux","arch":"amd64","hostname":"raven01"}}' \
+  --file -- home/.chezmoi.toml.tmpl \
+  > "$raven_cfg"
+
+darwin_override='{"chezmoi":{"os":"darwin","arch":"arm64"}}'
+raven_override='{"chezmoi":{"os":"linux","arch":"amd64"}}'
 
 for tmpl in "${bash_tmpls[@]}"; do
-  echo "ShellCheck: $tmpl"
-  extra_args=()
+  echo "ShellCheck (darwin): $tmpl"
+  SMOKE=1 chezmoi --source . --config "$darwin_cfg" \
+    --refresh-externals=never execute-template \
+    --override-data "$darwin_override" --file -- "$tmpl" \
+    | shellcheck -s bash -
+
   case "$tmpl" in
-    *homebrew*)
-      brew_data='{"tools":{"brew":"/opt/homebrew/bin/brew"}}'
-      extra_args=(--override-data "$brew_data")
+    *homebrew*|*notion*|*setup-ssh-keys*)
+      ;;
+    *)
+      echo "ShellCheck (raven): $tmpl"
+      SMOKE=1 chezmoi --source . --config "$raven_cfg" \
+        --refresh-externals=never execute-template \
+        --override-data "$raven_override" --file -- "$tmpl" \
+        | shellcheck -s bash -
       ;;
   esac
-  if [[ "${#extra_args[@]}" -gt 0 ]]; then
-    SMOKE=1 chezmoi --source . --config "$tmp_cfg" \
-      --refresh-externals=never execute-template \
-      "${extra_args[@]}" --file -- "$tmpl" \
-      | shellcheck -s bash -
-  else
-    SMOKE=1 chezmoi --source . --config "$tmp_cfg" \
-      --refresh-externals=never execute-template --file -- "$tmpl" \
-      | shellcheck -s bash -
-  fi
 done
 
 for tmpl in "${zsh_tmpls[@]}"; do
-  echo "zsh -n: $tmpl"
-  SMOKE=1 chezmoi --source . --config "$tmp_cfg" \
-    --refresh-externals=never execute-template --file -- "$tmpl" \
+  echo "zsh -n (darwin): $tmpl"
+  SMOKE=1 chezmoi --source . --config "$darwin_cfg" \
+    --refresh-externals=never execute-template \
+    --override-data "$darwin_override" --file -- "$tmpl" \
     | zsh -n
+
+  if [[ "$tmpl" != *dot_zlogout.tmpl ]]; then
+    echo "zsh -n (raven): $tmpl"
+    SMOKE=1 chezmoi --source . --config "$raven_cfg" \
+      --refresh-externals=never execute-template \
+      --override-data "$raven_override" --file -- "$tmpl" \
+      | zsh -n
+  fi
 done
