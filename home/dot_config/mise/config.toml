@@ -7,17 +7,28 @@ min_version = "2026.9.7"
 "cargo:navi" = { version = "latest", os = ["darwin"] }
 # asdf:imagemagick fails with error
 "conda:imagemagick" = { version = "latest", os = ["darwin"] }
-"github:Fission-AI/OpenSpec" = { version = "latest", version_prefix = "@fission-ai/openspec@", github_attestations = false }
+"github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
+"github:joshrotenberg/adrs" = "latest"
+"github:quarto-dev/quarto-cli" = { version = "latest", platforms = { macos-arm64 = { asset_pattern = "*macos.tar.gz" }, macos-x64 = { asset_pattern = "*macos.tar.gz" }, linux-x64 = { asset_pattern = "*linux-amd64.tar.gz" }, linux-arm64 = { asset_pattern = "*linux-arm64.tar.gz" } } }
+"github:steveyegge/beads" = { version = "latest", github_attestations = false }
+"go:github.com/t-silvers/plumb/cmd/plumb" = { version = "latest", os = [
+  "darwin",
+] }
+"npm:@clawdbot/lobster" = "latest"
+"npm:jscpd" = "latest"
 "pypi:black" = "latest"
 "pypi:check-jsonschema" = "latest"
 "pypi:copier" = "latest"
 "pypi:csvkit" = "latest"
+"pypi:deptry" = "latest"
 "pypi:devpi-server" = { version = "latest", os = ["darwin"] }
+"pypi:habit-hooks" = { version = "latest", with = ["habit-hooks-python"] }
 "pypi:httpie/cli" = "latest"
 "pypi:pyscaffold" = "latest"
 "pypi:tox" = { version = "latest", os = ["darwin"] }
 antigravity-cli = { version = "latest", os = ["darwin"] }
 apm = "latest"
+ast-grep = "latest"
 bats = "latest"
 biome = "latest"
 chezmoi = "latest"
@@ -31,7 +42,7 @@ fnox = { version = "latest", os = ["darwin"] }
 fzf = "latest"
 gh = { version = "latest", os = ["linux"] }
 gitleaks = { version = "latest", os = ["darwin"] }
-go = { version = "1.21", os = ["darwin"] }
+go = { version = "1.27", os = ["darwin"] }
 gomplate = { version = "latest", os = ["darwin"] }
 hyperfine = { version = "latest", os = ["darwin"] }
 jactionlint = "latest"
@@ -40,7 +51,7 @@ lychee = "latest"
 miller = { version = "latest", os = ["darwin"] }
 navi = { version = "latest", os = ["linux"] }
 node = "26.7"
-nono = { version = "0.82.0", os = ["darwin"] }
+nono = { version = "latest", os = ["darwin"] }
 oh-my-posh = { version = "latest", os = ["linux"] }
 ollama = { version = "latest", os = ["darwin"] }
 pandoc = "latest"
@@ -72,13 +83,19 @@ download_cache_max_size = "1GiB"
 experimental = true
 fetch_remote_versions_timeout = "30s"
 http_timeout = "30s"
-idiomatic_version_file_enable_tools = ["python"]
+idiomatic_version_file_enable_tools = ["go", "python"]
 jobs = 2
 lockfile_platforms = ["macos-arm64", "linux-x64"]
 minimum_release_age = "30d"
-minimum_release_age_excludes = ["github:Fission-AI/OpenSpec"]
+minimum_release_age_excludes = [
+  "github:Fission-AI/OpenSpec",
+  "go:github.com/t-silvers/plumb/cmd/plumb",
+]
 raw = false
-trusted_config_paths = ["~/Developer/projects"]
+trusted_config_paths = [
+  "~/Developer/projects",
+  "~/.gemini/antigravity/worktrees",
+]
 verbose = false
 yes = false
 
@@ -99,5 +116,6 @@ auto_prune = true
 prune_after = "24h"
 
 [env]
+GOTOOLCHAIN = "local"
 OPENSPEC_TELEMETRY = "0"
-UV_PYTHON = { value = "{{ tools.python.path }}", tools = true }
+UV_PYTHON_PREFERENCE = "only-system"

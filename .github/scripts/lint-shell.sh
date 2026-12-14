@@ -11,6 +11,7 @@ scripts=(
   utils.sh
   home/.chezmoiscripts/run_before_01-backup-dotfiles.sh
   .github/scripts/*.sh
+  tests/unit/*.bats
 )
 bash_tmpls=(
   home/.chezmoiscripts/run_*.tmpl

@@ -1,0 +1,20 @@
+name: global-apm
+version: 1.0.0
+description: Global minimal APM control plane
+# Which agent platforms to deploy to.
+# Resolution order: --target flag > this field > 'apm config set target'
+# > auto-detect from filesystem.
+targets:
+  - antigravity
+  - codex
+marketplaces:
+  - name: agent-catalog
+    source: t-silvers/agent-catalog
+dependencies:
+  apm:
+    - name: agent-catalog-manager
+      marketplace: agent-catalog
+  mcp:
+    - io.github.upstash/context7
+includes: auto
+scripts: {}

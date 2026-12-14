@@ -1,0 +1,11 @@
+{
+  "plumb": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "PATH=\"$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH\" plumb hook stop --harness antigravity",
+        "timeout": 15
+      }
+    ]
+  }
+}

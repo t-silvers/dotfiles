@@ -75,7 +75,7 @@ EOF
 
     run -0 bats_pipe printf 'super-secret\n' \| env SMOKE=0 CHEZMOI_SOURCE_DIR="$ROOT/home" \
         PATH="$bin:$PATH" bash "$ROOT/setup-keychain.sh" user:svc
-    ! grep -q 'super-secret' "$calls"
+    run ! grep -q 'super-secret' "$calls"
 }
 
 @test "mise install script does not leak GitHub tokens to stdout or stderr" {
