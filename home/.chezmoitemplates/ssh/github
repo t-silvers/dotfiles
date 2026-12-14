@@ -1,5 +1,5 @@
 Host github.com
-  AddKeysToAgent yes
+  User git
+  IdentitiesOnly yes
   IdentityFile {{ .identityfile }}
-  IgnoreUnknown UseKeychain
-  UseKeychain no
+  ControlMaster no

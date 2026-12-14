@@ -2,6 +2,16 @@
 Include {{ .chezmoi.homeDir }}/.config/colima/ssh_config
 
 {{ end -}}
+{{ template "ssh/github" .accounts.github }}
+{{- if and (eq .chezmoi.os "darwin") (eq .owner "personal") }}
+
+{{ template "ssh/mpcdf" .accounts.mpcdf }}
+
+{{ template "ssh/mpiib" .accounts.mpiib }}
+
+{{ template "ssh/mpimg" .accounts.mpimg }}
+{{- end }}
+
 Host *
   ControlMaster auto
   ControlPath ~/.ssh/control-%h-%p-%r
@@ -14,13 +24,3 @@ Host *
 {{- if eq .chezmoi.os "darwin" }}
   UseKeychain yes
 {{- end }}
-
-{{ template "ssh/github" .accounts.github }}
-
-{{ if and (eq .chezmoi.os "darwin") (eq .owner "personal") }}
-{{ template "ssh/mpcdf" .accounts.mpcdf }}
-
-{{ template "ssh/mpiib" .accounts.mpiib }}
-
-{{ template "ssh/mpimg" .accounts.mpimg }}
-{{ end }}

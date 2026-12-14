@@ -5,3 +5,13 @@
 	defaultBranch = main
 [http]
 	postBuffer = 524288000
+{{- $gh := .tools.gh | shellQuote }}
+{{- range (list "https://github.com" "https://gist.github.com") }}
+[credential {{ . | quote }}]
+	helper =
+{{-   if eq $.chezmoi.os "darwin" }}
+	helper = {{ printf "!f() { if command -v %s >/dev/null 2>&1; then exec %s auth git-credential \"$@\"; fi; }; f" $gh $gh | quote }}
+{{-   else }}
+	helper = {{ printf "!f() { PATH=\"$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH\"; if command -v %s >/dev/null 2>&1; then exec %s auth git-credential \"$@\"; fi; }; f" $gh $gh | quote }}
+{{-   end }}
+{{- end }}
