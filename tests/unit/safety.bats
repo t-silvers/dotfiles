@@ -127,29 +127,59 @@ EOF
     [ ! -e "$snaps/2026-11-01/12-00-00" ]
 }
 
-@test "setup-keychain.sh reads secrets on stdin without passing passwords in argv" {
-    if [ "$(uname -s)" != 'Darwin' ]; then
-        skip 'setup-keychain.sh only invokes security on Darwin'
-    fi
+mock_keychain() {
     local bin="$BATS_TEST_TMPDIR/bin"
-    local calls="$BATS_TEST_TMPDIR/calls"
+    export CALLS="$BATS_TEST_TMPDIR/calls" CHEZMOI_SOURCE_DIR="$ROOT/home" SMOKE=0
     mkdir -p "$bin"
-    cat > "$bin/security" <<EOF
+    cat > "$bin/uname" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "\$*" >> "$calls"
-if [ "\$1" = add-generic-password ]; then
-    for arg in "\$@"; do
-        [[ "\$arg" != *'super-secret'* ]] || exit 99
+echo "${MOCK_OS:-Darwin}"
+EOF
+    cat > "$bin/security" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$CALLS"
+if [ "$1" = find-generic-password ] && [ "$3" = existing ]; then
+    exit 0
+fi
+if [ "$1" = add-generic-password ]; then
+    for arg in "$@"; do
+        [[ "$arg" != *'super-secret'* ]] || exit 99
     done
+    grep -Fxq 'super-secret' || exit 98
     exit 0
 fi
 exit 44
 EOF
-    chmod +x "$bin/security"
+    chmod +x "$bin/uname" "$bin/security"
+    export PATH="$bin:$PATH"
+}
 
-    run -0 bats_pipe printf 'super-secret\n' \| env SMOKE=0 CHEZMOI_SOURCE_DIR="$ROOT/home" \
-        PATH="$bin:$PATH" bash "$ROOT/setup-keychain.sh" user:svc
-    run ! grep -q 'super-secret' "$calls"
+@test "setup-keychain.sh reads secrets on stdin without passing passwords in argv" {
+    mock_keychain
+    run -0 bats_pipe printf 'super-secret\n' \| bash "$ROOT/setup-keychain.sh" user:svc
+    run ! grep -q 'super-secret' "$CALLS"
+    grep -Fxq 'add-generic-password -a user -s svc -w' "$CALLS"
+}
+
+@test "setup-keychain.sh keeps existing accounts and splits on the first colon" {
+    mock_keychain
+    run -0 bash "$ROOT/setup-keychain.sh" 'existing:my service:host' existing::
+    diff -u - "$CALLS" <<'EOF'
+find-generic-password -a existing -s my service:host
+find-generic-password -a existing -s :
+EOF
+}
+
+@test "setup-keychain.sh checks smoke, argument count and platform before parsing pairs" {
+    mock_keychain
+    run -0 env SMOKE=1 bash "$ROOT/setup-keychain.sh"
+    run -1 env MOCK_OS=Linux bash "$ROOT/setup-keychain.sh"
+    run -0 env MOCK_OS=Linux bash "$ROOT/setup-keychain.sh" invalid
+    for pair in '' invalid :service user:; do
+        run -1 bash "$ROOT/setup-keychain.sh" "$pair"
+        [[ "$output" == *'usage: setup-keychain.sh'* ]]
+    done
+    [ ! -e "$CALLS" ]
 }
 
 @test "mise install script does not leak GitHub tokens to stdout or stderr" {

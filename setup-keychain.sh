@@ -19,27 +19,16 @@ fi
 command -v security &> /dev/null || err "security not found."
 info "$(type security)"
 
-keychain_add() {
-    info "Adding account '$account' for service '$service' to keychain."
-    security add-generic-password -a "$account" -s "$service" -w
-}
-
-keychain_has() {
-    security find-generic-password -a "$account" -s "$service" &> /dev/null \
-        || return "$?"
-    info "Found account '$account' with service '$service' in keychain. Doing nothing."
-}
-
 for pair in "$@"; do
-    case "$pair" in
-        *:*) ;;
-        *) usage "username:service1 username:service2..." ;;
-    esac
-    account="${pair%%:*}"
-    service="${pair#*:}"
-    if [ -z "$account" ] || [ -z "$service" ]; then
+    if [[ ! $pair =~ ^([^:]+):(.+)$ ]]; then
         usage "username:service1 username:service2..."
     fi
-    keychain_has && continue
-    keychain_add
+    account="${BASH_REMATCH[1]}"
+    service="${BASH_REMATCH[2]}"
+    if security find-generic-password -a "$account" -s "$service" &> /dev/null; then
+        info "Found account '$account' with service '$service' in keychain. Doing nothing."
+        continue
+    fi
+    info "Adding account '$account' for service '$service' to keychain."
+    security add-generic-password -a "$account" -s "$service" -w
 done
