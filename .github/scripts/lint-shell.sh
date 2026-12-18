@@ -13,23 +13,6 @@ scripts=(
   .github/scripts/*.sh
   tests/unit/*.bats
 )
-bash_tmpls=(
-  home/.chezmoiscripts/run_*.tmpl
-  home/dot_bash_profile.tmpl
-  home/dot_bashrc.tmpl
-)
-zsh_tmpls=(
-  home/dot_zshenv.tmpl
-  home/dot_zprofile.tmpl
-  home/dot_zshrc.tmpl
-  home/dot_zlogout.tmpl
-)
-
-if [[ "${#scripts[@]}" -eq 0 ]]; then
-  echo "No shell scripts found to lint" >&2
-  exit 1
-fi
-
 shellcheck --norc "${scripts[@]}"
 
 tmp_dir="$(mktemp -d)"
@@ -54,14 +37,14 @@ SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_init_cfg" \
   execute-template --init --file -- home/.chezmoi.toml.tmpl \
   > "$tmp_cfg"
 
-for tmpl in "${bash_tmpls[@]}"; do
+for tmpl in home/.chezmoiscripts/run_*.tmpl home/dot_bash{_profile,rc}.tmpl; do
   echo "ShellCheck: $tmpl"
   SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_cfg" \
     execute-template --file -- "$tmpl" \
     | shellcheck --norc -s bash -
 done
 
-for tmpl in "${zsh_tmpls[@]}"; do
+for tmpl in home/dot_{zshenv,zprofile,zshrc,zlogout}.tmpl; do
   echo "zsh -n: $tmpl"
   SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_cfg" \
     execute-template --file -- "$tmpl" \
