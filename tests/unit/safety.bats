@@ -49,15 +49,18 @@ setup() {
     local fake_home="$CHEZMOI_DEST"
     local cache="$BATS_TEST_TMPDIR/cache"
     local bin="$BATS_TEST_TMPDIR/bin"
-    mkdir -p "$fake_home" "$bin"
+    mkdir -p "$fake_home/dir with spaces" "$fake_home/nested" "$bin"
     printf 'machine secret\n' > "$fake_home/.netrc"
+    printf 'another secret\n' > "$fake_home/nested/.netrc"
+    printf 'spaced secret\n' > "$fake_home/dir with spaces/.netrc"
     printf 'export FOO=1\n' > "$fake_home/.zshenv"
+    printf 'ordinary file\n' > "$fake_home/dir with spaces/.netrc.bak"
 
     cat > "$bin/chezmoi" <<'EOF'
 #!/usr/bin/env bash
-case "$*" in
-    *managed*) printf '.netrc\n.zshenv\n' ;;
-esac
+[ "$SMOKE" = 1 ] || exit 2
+[[ "$*" == "--source $CHEZMOI_SOURCE_DIR --refresh-externals=never --config $CHEZMOI_CONFIG_FILE managed -i files" ]] || exit 2
+printf '%s\n' .netrc .zshenv '' nested/.netrc 'dir with spaces/.netrc' 'dir with spaces/.netrc.bak' missing
 EOF
     chmod +x "$bin/chezmoi"
 
@@ -67,18 +70,53 @@ EOF
         CHEZMOI_EXECUTABLE="$bin/chezmoi" CHEZMOI_CONFIG_FILE="$CHEZMOI_CFG" \
         bash "$ROOT/home/.chezmoiscripts/run_before_01-backup-dotfiles.sh"
 
+    [[ "$output" == *"File missing is managed by chezmoi, but does not exist"* ]]
     local snap
     snap="$(find "$cache/snapshots/dotfiles" -mindepth 2 -maxdepth 2 -type d | head -n 1)"
     [ -f "$snap/.zshenv" ]
     [ ! -e "$snap/.netrc" ]
+    [ ! -e "$snap/nested/.netrc" ]
+    [ ! -e "$snap/dir with spaces/.netrc" ]
+    [ ! -e "$snap/missing" ]
+    cmp "$fake_home/dir with spaces/.netrc.bak" "$snap/dir with spaces/.netrc.bak"
+
+    local expected=$'.zshenv\ndir with spaces/.netrc.bak\nmissing'
+    if [ -f /etc/krb5.conf ]; then
+        expected+=$'\n/etc/krb5.conf'
+    fi
+    [ "$(cat "$snap/managed.txt")" = "$expected" ]
+}
+
+@test "backup stops before writing a manifest if enumeration fails" {
+    local cache="$BATS_TEST_TMPDIR/cache"
+    local mock="$BATS_TEST_TMPDIR/chezmoi"
+    cat > "$mock" <<'EOF'
+#!/usr/bin/env bash
+echo .zshenv
+exit 42
+EOF
+    chmod +x "$mock"
+    run -42 env HOME="$BATS_TEST_TMPDIR" XDG_CACHE_HOME="$cache" \
+        CHEZMOI_SOURCE_DIR="$ROOT/home" CHEZMOI_EXECUTABLE="$mock" \
+        bash "$ROOT/home/.chezmoiscripts/run_before_01-backup-dotfiles.sh"
+    [ -z "$(find "$cache" -name managed.txt)" ]
 }
 
 @test "delete-snapshot.sh rejects traversal, bad formats, and escaping symlinks" {
-    local snaps="$BATS_TEST_TMPDIR/snaps"
-    local escape="$BATS_TEST_TMPDIR/escape"
+    local snaps="$BATS_TEST_TMPDIR/snaps [1]"
+    local escape="$snaps-other"
     mkdir -p "$snaps/2026-11-01/12-00-00" "$escape"
     ln -s "$escape" "$snaps/2026-11-01/12-00-01"
+    ln -s "$snaps" "$snaps/2026-11-01/12-00-02"
+    touch "$snaps/2026-11-01/12-00-03"
 
+    run -0 bash "$ROOT/.github/scripts/delete-snapshot.sh" --check "$snaps" '2026-11-01'
+    run -0 bash "$ROOT/.github/scripts/delete-snapshot.sh" --check "$snaps" '2026-11-01/12-00-00'
+    [ -d "$snaps/2026-11-01/12-00-00" ]
+    run -1 bash "$ROOT/.github/scripts/delete-snapshot.sh" --check "$snaps" '2026-11-01/12-00-02'
+    run -1 bash "$ROOT/.github/scripts/delete-snapshot.sh" --check "$snaps" '2026-11-01/12-00-03'
+    run -1 bash "$ROOT/.github/scripts/delete-snapshot.sh" --check "$snaps" '2026-11-02'
+    run -1 bash "$ROOT/.github/scripts/delete-snapshot.sh" --check / '2026-11-01'
     run ! bash "$ROOT/.github/scripts/delete-snapshot.sh" "$snaps" '../escape'
     run ! bash "$ROOT/.github/scripts/delete-snapshot.sh" "$snaps" '2026-11-01/../../escape'
     run ! bash "$ROOT/.github/scripts/delete-snapshot.sh" "$snaps" 'not-a-date'

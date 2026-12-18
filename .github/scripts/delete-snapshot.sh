@@ -42,18 +42,10 @@ if [[ ! -e "$target_path" ]]; then
 fi
 
 target_real="$(realpath "$target_path")"
-if [[ ! -d "$target_real" ]]; then
+if [[ ! -d "$target_real" || "$target_real" != "$root_real"/* ]]; then
   echo "Snapshot must be an existing directory inside the snapshot root." >&2
   exit 1
 fi
-
-case "$target_real" in
-  "$root_real"/*) ;;
-  *)
-    echo "Snapshot must be an existing directory inside the snapshot root." >&2
-    exit 1
-    ;;
-esac
 
 if [[ "$check_only" -eq 1 ]]; then
   exit 0
