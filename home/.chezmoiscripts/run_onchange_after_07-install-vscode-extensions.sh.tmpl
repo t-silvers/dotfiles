@@ -2,11 +2,7 @@
 #
 # vscode extensions hash: {{ .vscode.extensions | toJson | sha256sum }}
 #
-set -euo pipefail
-
-# shellcheck disable=SC1091
-source "$CHEZMOI_SOURCE_DIR/../utils.sh"
-
+{{ template "hook-init" . }}
 code_bin={{ .tools.code | quote }}
 if ! command -v "$code_bin" &> /dev/null; then
     warn "VS Code CLI not found ($code_bin). Skipping extension sync."

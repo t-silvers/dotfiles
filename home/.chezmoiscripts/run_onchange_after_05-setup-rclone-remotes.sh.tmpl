@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 
-set -euo pipefail
-
-# shellcheck disable=SC1091
-source "$CHEZMOI_SOURCE_DIR/../utils.sh"
-
+{{ template "hook-init" . }}
 if ! command -v {{ .tools.rclone | replace "'" "'\\''" | squote }} &> /dev/null; then
     err "rclone not found ({{ .tools.rclone }}). Aborting."
 fi
