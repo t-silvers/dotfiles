@@ -11,7 +11,7 @@ set -euo pipefail
 source "$CHEZMOI_SOURCE_DIR/../utils.sh"
 
 mise_bin=""
-for candidate in {{ .tools.mise | quote }} "$HOME/.local/bin/mise" "/opt/homebrew/bin/mise"; do
+for candidate in "$HOME/.local/bin/mise" {{ .tools.mise | quote }}; do
     if command -v "$candidate" &> /dev/null; then
         mise_bin="$candidate"
         break

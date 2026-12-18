@@ -8,7 +8,6 @@
 "brew:aria2" = "latest"
 "brew:asciidoctor" = "latest"
 "brew:coreutils" = "latest"
-"brew:direnv" = "latest"
 "brew:gallery-dl" = "latest"
 "brew:gh" = "latest"
 "brew:ghostscript" = "latest"

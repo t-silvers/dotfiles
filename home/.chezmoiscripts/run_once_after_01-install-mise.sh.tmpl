@@ -5,12 +5,10 @@ set -euo pipefail
 # shellcheck disable=SC1091
 source "$CHEZMOI_SOURCE_DIR/../utils.sh"
 
-for candidate in {{ .tools.mise | quote }} "$HOME/.local/bin/mise" "/opt/homebrew/bin/mise"; do
-    if command -v "$candidate" &> /dev/null; then
-        info "mise is installed ($candidate). Doing nothing."
-        exit 0
-    fi
-done
+if [ -x "$HOME/.local/bin/mise" ]; then
+    info "mise is installed ($HOME/.local/bin/mise). Doing nothing."
+    exit 0
+fi
 
 if ! command -v {{ .tools.curl | quote }} &> /dev/null; then
     err "curl not found ({{ .tools.curl }}). Aborting."

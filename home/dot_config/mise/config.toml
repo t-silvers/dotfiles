@@ -20,7 +20,6 @@ min_version = "2026.9.7"
 "go:golang.org/x/tools/cmd/deadcode" = { version = "latest", os = ["darwin"] }
 "npm:@clawdbot/lobster" = "latest"
 "npm:jscpd" = "latest"
-"pypi:black" = "latest"
 "pypi:check-jsonschema" = "latest"
 "pypi:copier" = "latest"
 "pypi:csvkit" = "latest"
@@ -28,7 +27,6 @@ min_version = "2026.9.7"
 "pypi:devpi-server" = { version = "latest", os = ["darwin"] }
 "pypi:habit-hooks" = { version = "latest", with = ["habit-hooks-python"] }
 "pypi:httpie/cli" = "latest"
-"pypi:pyscaffold" = "latest"
 "pypi:tox" = { version = "latest", os = ["darwin"] }
 antigravity-cli = { version = "latest", os = ["darwin"] }
 apm = "latest"
