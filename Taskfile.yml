@@ -22,7 +22,7 @@ tasks:
   update:clean:
     internal: true
     preconditions:
-      - sh: chezmoi git -- rev-parse --is-inside-work-tree >/dev/null 2>&1
+      - sh: chezmoi git -- rev-parse --is-inside-work-tree
         msg: Chezmoi working tree is missing or not a git repository
       - sh: test -z "$(chezmoi git -- status --porcelain)"
         msg: Chezmoi working tree has uncommitted changes; reconcile or reset it first
@@ -101,10 +101,15 @@ tasks:
     cmds:
       - bats tests/unit/*.bats {{.CLI_ARGS}}
 
+  check:dry-run:
+    internal: true
+    cmds:
+      - .github/scripts/check-dry-run.sh .
+
   check:
     desc: Run lint, dry-run apply, and unit tests
     aliases: [test:ci]
-    deps: [lint, apply:dry-run]
+    deps: [lint, check:dry-run]
     cmds:
       - task: test
 

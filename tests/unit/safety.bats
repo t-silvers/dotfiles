@@ -2,16 +2,51 @@
 
 bats_require_minimum_version 1.11.0
 
+chezmoi_init_isolated() {
+    SMOKE=1 chezmoi \
+        --source "$ROOT" \
+        --config "$CHEZMOI_INIT_CFG" \
+        --cache "$CHEZMOI_CACHE" \
+        --persistent-state "$CHEZMOI_STATE" \
+        --destination "$CHEZMOI_DEST" \
+        --refresh-externals=never \
+        "$@"
+}
+
+chezmoi_isolated() {
+    SMOKE=1 chezmoi \
+        --source "$ROOT" \
+        --config "$CHEZMOI_CFG" \
+        --cache "$CHEZMOI_CACHE" \
+        --persistent-state "$CHEZMOI_STATE" \
+        --destination "$CHEZMOI_DEST" \
+        --refresh-externals=never \
+        "$@"
+}
+
 setup_file() {
     export ROOT
     ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+    export CHEZMOI_INIT_CFG="$BATS_FILE_TMPDIR/init-chezmoi.toml"
     export CHEZMOI_CFG="$BATS_FILE_TMPDIR/chezmoi.toml"
-    SMOKE=1 chezmoi --source "$ROOT" --refresh-externals=never execute-template --init \
+    export CHEZMOI_CACHE="$BATS_FILE_TMPDIR/chezmoi-cache"
+    export CHEZMOI_STATE="$BATS_FILE_TMPDIR/chezmoistate.boltdb"
+    export CHEZMOI_DEST="$BATS_FILE_TMPDIR/home"
+    mkdir -p "$CHEZMOI_DEST"
+    : > "$CHEZMOI_INIT_CFG"
+    chezmoi_init_isolated execute-template --init \
         --file -- "$ROOT/home/.chezmoi.toml.tmpl" > "$CHEZMOI_CFG"
 }
 
+setup() {
+    CHEZMOI_CACHE="$BATS_TEST_TMPDIR/chezmoi-cache"
+    CHEZMOI_STATE="$BATS_TEST_TMPDIR/chezmoistate.boltdb"
+    CHEZMOI_DEST="$BATS_TEST_TMPDIR/home"
+    mkdir -p "$CHEZMOI_DEST"
+}
+
 @test "backup script copies managed files while excluding .netrc" {
-    local fake_home="$BATS_TEST_TMPDIR/home"
+    local fake_home="$CHEZMOI_DEST"
     local cache="$BATS_TEST_TMPDIR/cache"
     local bin="$BATS_TEST_TMPDIR/bin"
     mkdir -p "$fake_home" "$bin"
@@ -27,6 +62,7 @@ EOF
     chmod +x "$bin/chezmoi"
 
     run -0 env HOME="$fake_home" XDG_CACHE_HOME="$cache" \
+        CHEZMOI_DEST_DIR="$fake_home" \
         CHEZMOI_SOURCE_DIR="$ROOT/home" \
         CHEZMOI_EXECUTABLE="$bin/chezmoi" CHEZMOI_CONFIG_FILE="$CHEZMOI_CFG" \
         bash "$ROOT/home/.chezmoiscripts/run_before_01-backup-dotfiles.sh"
@@ -80,7 +116,7 @@ EOF
 
 @test "mise install script does not leak GitHub tokens to stdout or stderr" {
     local bin="$BATS_TEST_TMPDIR/bin"
-    local fake_home="$BATS_TEST_TMPDIR/home"
+    local fake_home="$CHEZMOI_DEST"
     local script="$BATS_TEST_TMPDIR/install-mise.sh"
     mkdir -p "$bin" "$fake_home/.config/mise"
     : > "$fake_home/.config/mise/config.toml"
@@ -91,12 +127,13 @@ if [ "$1 $2" = 'token github' ]; then printf 'ghp_secret_token\n'; fi
 EOF
     chmod +x "$bin/mise"
 
-    SMOKE=1 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
+    chezmoi_isolated \
         --override-data "{\"tools\":{\"mise\":\"$bin/mise\"}}" \
         execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_06-install-mise-tools.sh.tmpl" \
         > "$script"
 
-    run -0 env HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
+    run -0 env HOME="$fake_home" XDG_CONFIG_HOME="$fake_home/.config" \
+        CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
     [[ "$output" != *'ghp_secret_token'* ]]
 }
 
@@ -116,12 +153,69 @@ printf '%s\n' "\$*" >> "$calls"
 EOF
     chmod +x "$bin/code"
 
-    SMOKE=1 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
+    chezmoi_isolated \
         --override-data "{\"tools\":{\"code\":\"$bin/code\"},\"vscode\":{\"extensions\":[\"bierner.markdown-footnotes\",\"tamasfe.even-better-toml\"]}}" \
         execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_07-install-vscode-extensions.sh.tmpl" \
         > "$script"
 
-    run -0 env CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
+    run -0 env HOME="$CHEZMOI_DEST" CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
     [ -f "$calls" ]
     [ "$(cat "$calls")" = "--install-extension tamasfe.even-better-toml" ]
+}
+
+@test "lint-shell.sh and check-dry-run.sh ignore poisoned HOME, ~/.config/chezmoi, and OS Keychain" {
+    local poison="$BATS_TEST_TMPDIR/poison"
+    local bin="$BATS_TEST_TMPDIR/bin"
+    local security_calls="$BATS_TEST_TMPDIR/security_calls"
+    mkdir -p "$poison/.config/chezmoi" "$poison/.cache" "$poison/.config/colima" "$bin"
+
+    printf 'THIS IS INVALID TOML {{{{\n' > "$poison/.config/chezmoi/chezmoi.toml"
+    printf 'not-a-valid-boltdb\n' > "$poison/.config/chezmoi/chezmoistate.boltdb"
+    printf 'not-a-directory\n' > "$poison/.cache/chezmoi"
+    printf 'enable=all\n' > "$poison/.shellcheckrc"
+    printf 'enable=all\n' > "$poison/.config/shellcheckrc"
+    printf 'InvalidDirectiveXYZ yes\n' > "$poison/.config/colima/ssh_config"
+
+    cat > "$bin/security" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$security_calls"
+exit 99
+EOF
+    chmod +x "$bin/security"
+
+    local mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
+    local mise_cfg="${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}"
+    local mise_cache="${MISE_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/mise}"
+
+    run -0 env -u SMOKE \
+        HOME="$poison" \
+        XDG_CONFIG_HOME="$poison/.config" \
+        XDG_CACHE_HOME="$poison/.cache" \
+        CHEZMOI_CONFIG_FILE="$poison/.config/chezmoi/chezmoi.toml" \
+        CHEZMOI_CACHE_DIR="$poison/.cache/chezmoi" \
+        CHEZMOI_PERSISTENT_STATE="$poison/.config/chezmoi/chezmoistate.boltdb" \
+        CHEZMOI_DEST_DIR="$poison" \
+        MISE_DATA_DIR="$mise_data" \
+        MISE_CONFIG_DIR="$mise_cfg" \
+        MISE_CACHE_DIR="$mise_cache" \
+        PATH="$bin:$PATH" \
+        bash "$ROOT/.github/scripts/lint-shell.sh" "$ROOT"
+    [ ! -e "$security_calls" ]
+
+    run -0 env -u SMOKE \
+        HOME="$poison" \
+        XDG_CONFIG_HOME="$poison/.config" \
+        XDG_CACHE_HOME="$poison/.cache" \
+        CHEZMOI_CONFIG_FILE="$poison/.config/chezmoi/chezmoi.toml" \
+        CHEZMOI_CACHE_DIR="$poison/.cache/chezmoi" \
+        CHEZMOI_PERSISTENT_STATE="$poison/.config/chezmoi/chezmoistate.boltdb" \
+        CHEZMOI_DEST_DIR="$poison" \
+        MISE_DATA_DIR="$mise_data" \
+        MISE_CONFIG_DIR="$mise_cfg" \
+        MISE_CACHE_DIR="$mise_cache" \
+        PATH="$bin:$PATH" \
+        bash "$ROOT/.github/scripts/check-dry-run.sh" "$ROOT"
+    [ ! -e "$security_calls" ]
+    [ ! -e "$poison/.zshrc" ]
+    [ ! -e "$poison/.bashrc" ]
 }
