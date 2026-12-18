@@ -8,12 +8,16 @@ min_version = "2026.9.7"
 # asdf:imagemagick fails with error
 "conda:imagemagick" = { version = "latest", os = ["darwin"] }
 "github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
+"github:boyter/scc" = "latest"
 "github:joshrotenberg/adrs" = "latest"
 "github:quarto-dev/quarto-cli" = { version = "latest", platforms = { macos-arm64 = { asset_pattern = "*macos.tar.gz" }, macos-x64 = { asset_pattern = "*macos.tar.gz" }, linux-x64 = { asset_pattern = "*linux-amd64.tar.gz" }, linux-arm64 = { asset_pattern = "*linux-arm64.tar.gz" } } }
+"github:sharkdp/fd" = { version = "latest", github_attestations = false }
 "github:steveyegge/beads" = { version = "latest", github_attestations = false }
 "go:github.com/t-silvers/plumb/cmd/plumb" = { version = "latest", os = [
   "darwin",
 ] }
+"go:golang.org/x/tools/cmd/callgraph" = { version = "latest", os = ["darwin"] }
+"go:golang.org/x/tools/cmd/deadcode" = { version = "latest", os = ["darwin"] }
 "npm:@clawdbot/lobster" = "latest"
 "npm:jscpd" = "latest"
 "pypi:black" = "latest"
@@ -58,7 +62,7 @@ pandoc = "latest"
 postgres = { version = "latest", os = ["darwin"] }
 pre-commit = "latest"
 prettier = { version = "latest", os = ["darwin"] }
-python = "3.14"
+python = ["3.12", "3.14"]
 ripgrep = "latest"
 ruff = "latest"
 rust = "latest"

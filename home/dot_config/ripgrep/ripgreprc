@@ -1,3 +1,4 @@
+--glob=!.git/
 --glob=!vendor
 --hidden
 --line-number
