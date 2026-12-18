@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#
+# 10-macos-packages.toml hash: {{ include "dot_config/mise/conf.d/10-macos-packages.toml" | sha256sum }}
+{{- if ne .hostname "macbook-air-m2" }}
+# 20-macos-extra-apps.toml hash: {{ include "dot_config/mise/conf.d/20-macos-extra-apps.toml" | sha256sum }}
+{{- end }}
+#
+set -euo pipefail
+
+# shellcheck disable=SC1091
+source "$CHEZMOI_SOURCE_DIR/../utils.sh"
+
+mise_bin=""
+for candidate in {{ .tools.mise | quote }} "$HOME/.local/bin/mise" "/opt/homebrew/bin/mise"; do
+    if command -v "$candidate" &> /dev/null; then
+        mise_bin="$candidate"
+        break
+    fi
+done
+if [ -z "$mise_bin" ]; then
+    err "mise-en-place not found ({{ .tools.mise }}). Aborting."
+fi
+
+for cfg in "$HOME/.config/mise/config.toml" "$HOME/.config/mise/conf.d/10-macos-packages.toml" "$HOME/.config/mise/conf.d/20-macos-extra-apps.toml"; do
+    if [ -f "$cfg" ]; then
+        "$mise_bin" trust "$cfg"
+    fi
+done
+
+if "$mise_bin" bootstrap packages status --missing &> /dev/null; then
+    info "All system packages are installed. Doing nothing."
+    exit 0
+fi
+
+info "Applying system packages via mise bootstrap"
+"$mise_bin" bootstrap packages apply --yes

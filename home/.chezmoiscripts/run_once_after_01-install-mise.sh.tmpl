@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# shellcheck disable=SC1091
+source "$CHEZMOI_SOURCE_DIR/../utils.sh"
+
+for candidate in {{ .tools.mise | quote }} "$HOME/.local/bin/mise" "/opt/homebrew/bin/mise"; do
+    if command -v "$candidate" &> /dev/null; then
+        info "mise is installed ($candidate). Doing nothing."
+        exit 0
+    fi
+done
+
+if ! command -v {{ .tools.curl | quote }} &> /dev/null; then
+    err "curl not found ({{ .tools.curl }}). Aborting."
+fi
+
+info "Installing mise-en-place to $HOME/.local/bin/mise"
+{{ .tools.curl | quote }} -fsSL {{ .urls.mise.installer | quote }} | sh

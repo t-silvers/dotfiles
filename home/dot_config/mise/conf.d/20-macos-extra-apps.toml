@@ -1,0 +1,10 @@
+[bootstrap.packages]
+"brew:r" = "latest"
+"brew-cask:fiji" = "latest"
+"brew-cask:iterm2" = "latest"
+"brew-cask:notion" = "latest"
+"brew-cask:visual-studio-code" = "latest"
+"mas:1136220934" = "latest"               # Infuse
+"mas:1499198946" = "latest"               # Structured: Daily Planner Todo
+"mas:310633997" = "latest"                # WhatsApp Messenger
+"mas:905953485" = "latest"                # NordVPN: VPN Fast & Secure

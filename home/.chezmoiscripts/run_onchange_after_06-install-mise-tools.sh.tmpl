@@ -7,11 +7,18 @@ set -euo pipefail
 # shellcheck disable=SC1091
 source "$CHEZMOI_SOURCE_DIR/../utils.sh"
 
-if ! command -v {{ .tools.mise | quote }} &> /dev/null; then
+mise_bin=""
+for candidate in {{ .tools.mise | quote }} "$HOME/.local/bin/mise" "/opt/homebrew/bin/mise"; do
+    if command -v "$candidate" &> /dev/null; then
+        mise_bin="$candidate"
+        break
+    fi
+done
+if [ -z "$mise_bin" ]; then
     err "mise-en-place not found ({{ .tools.mise }}). Aborting."
 fi
 
-if ! {{ .tools.mise | quote }} token github > /dev/null 2>&1; then
+if ! "$mise_bin" token github > /dev/null 2>&1; then
     warn "mise could not find a GitHub token. Will try to fix. See {{ .urls.mise.github_tokens }}"
     if ! command -v {{ .tools.gh | quote }} &> /dev/null; then
         err "GitHub CLI not found ({{ .tools.gh }}). Aborting."
@@ -24,9 +31,9 @@ fi
 if [ ! -f ~/.config/mise/config.toml ]; then
     err "mise config not found. Aborting."
 fi
-{{ .tools.mise | quote }} trust ~/.config/mise/config.toml
+"$mise_bin" trust ~/.config/mise/config.toml
 info "Marked ~/.config/mise/config.toml as trusted"
 info "Installing mise tools"
-{{ .tools.mise | quote }} install
+"$mise_bin" install
 info "Pruning unused mise tool versions"
-{{ .tools.mise | quote }} prune -y
+"$mise_bin" prune -y

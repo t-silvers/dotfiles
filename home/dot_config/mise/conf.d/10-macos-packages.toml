@@ -1,0 +1,41 @@
+[bootstrap.brew.taps]
+"jandedobbeleer/oh-my-posh" = "https://github.com/jandedobbeleer/homebrew-oh-my-posh.git"
+"johanneskaufmann/tap" = "https://github.com/JohannesKaufmann/homebrew-tap.git"
+"namespacelabs/namespace" = "https://github.com/namespacelabs/homebrew-namespace.git"
+"teamookla/speedtest" = "https://github.com/teamookla/homebrew-speedtest.git"
+
+[bootstrap.packages]
+"brew:aria2" = "latest"
+"brew:asciidoctor" = "latest"
+"brew:coreutils" = "latest"
+"brew:direnv" = "latest"
+"brew:gallery-dl" = "latest"
+"brew:gh" = "latest"
+"brew:ghostscript" = "latest"
+"brew:gnumeric" = "latest"
+"brew:gnupg" = "latest"
+"brew:highlight" = "latest"
+"brew:htop" = "latest"
+"brew:jandedobbeleer/oh-my-posh/oh-my-posh" = "latest"
+"brew:johanneskaufmann/tap/html2markdown" = "latest"
+"brew:jrnl" = "latest"
+"brew:mas" = "latest"
+"brew:mkvtoolnix" = "latest"
+"brew:namespacelabs/namespace/nsc" = "latest"
+"brew:pkgconf" = "latest"
+"brew:rclone" = "latest"
+"brew:teamookla/speedtest/speedtest" = "latest"
+"brew:tesseract" = "latest"
+"brew:tesseract-lang" = "latest"
+"brew:tree" = "latest"
+"brew-cask:firefox" = "latest"
+"brew-cask:font-meslo-lg-nerd-font" = "latest"
+"brew-cask:google-chrome" = "latest"
+"brew-cask:notion-cli" = "latest"
+"brew-cask:xquartz" = "latest"
+"mas:1018301773" = "latest"                            # AdBlock Pro
+"mas:1153157709" = "latest"                            # Speedtest
+"mas:1472432422" = "latest"                            # Wayback Machine
+"mas:1549370672" = "latest"                            # Save to Raindrop.io
+"mas:1559269364" = "latest"                            # Notion Web Clipper
+"mas:948660805" = "latest"                             # AusweisApp

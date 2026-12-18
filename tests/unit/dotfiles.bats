@@ -19,24 +19,29 @@ setup_file() {
     [[ "$output" == *'owner = "mpcdf"'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
-        --override-data '{"hostname":"macbook-air-m2","owner":"personal","chezmoi":{"os":"darwin"}}' managed
+        --override-data '{"hostname":"macbook-air-m2","owner":"personal","havesudo":true,"chezmoi":{"os":"darwin"}}' managed
     [[ "$output" == *'.config/nono/profiles/dev.json'* ]]
     [[ "$output" == *'.apm/apm.yml'* ]]
     [[ "$output" == *'.codex/hooks.json'* ]]
     [[ "$output" == *'.gemini/config/hooks.json'* ]]
+    [[ "$output" == *'.config/mise/conf.d/10-macos-packages.toml'* ]]
+    [[ "$output" != *'.config/mise/conf.d/20-macos-extra-apps.toml'* ]]
+    [[ "$output" != *'.config/homebrew'* ]]
     [[ "$output" != *'.gemini/config/skills.json'* ]]
     [[ "$output" != *'.config/mise/README.md'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
-        --override-data '{"hostname":"macbook-pro-m4","owner":"personal","chezmoi":{"os":"darwin"}}' managed
+        --override-data '{"hostname":"macbook-pro-m4","owner":"personal","havesudo":true,"chezmoi":{"os":"darwin"}}' managed
     [[ "$output" == *'.config/nono/profiles/dev.json'* ]]
     [[ "$output" == *'.apm/apm.yml'* ]]
     [[ "$output" == *'.codex/hooks.json'* ]]
     [[ "$output" == *'.gemini/config/hooks.json'* ]]
+    [[ "$output" == *'.config/mise/conf.d/10-macos-packages.toml'* ]]
+    [[ "$output" == *'.config/mise/conf.d/20-macos-extra-apps.toml'* ]]
     [[ "$output" != *'.config/mise/README.md'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
-        --override-data '{"hostname":"work-mac","owner":"mpiib","chezmoi":{"os":"darwin"}}' managed
+        --override-data '{"hostname":"work-mac","owner":"mpiib","havesudo":true,"chezmoi":{"os":"darwin"}}' managed
     [[ "$output" != *'.config/nono'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
@@ -46,6 +51,7 @@ setup_file() {
     [[ "$output" != *'.codex'* ]]
     [[ "$output" != *'.gemini'* ]]
     [[ "$output" != *'.config/homebrew'* ]]
+    [[ "$output" != *'.config/mise/conf.d'* ]]
     [[ "$output" != *'.netrc'* ]]
     [[ "$output" != *'Developer'* ]]
     [[ "$output" != *'.config/mise/README.md'* ]]
@@ -57,12 +63,12 @@ setup_file() {
 
     run -0 env HOME="$dest" chezmoi --source "$ROOT" --destination "$dest" \
         --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
-        --override-data '{"hostname":"macbook-air-m2","owner":"personal","havesudo":true,"testing":true,"shell":"zsh","chezmoi":{"os":"darwin"},"tools":{"brew":"/opt/homebrew/bin/brew"}}' \
+        --override-data '{"hostname":"macbook-air-m2","owner":"personal","havesudo":true,"testing":true,"shell":"zsh","chezmoi":{"os":"darwin"}}' \
         apply --dry-run --force --no-pager
 
     run -0 env HOME="$dest" chezmoi --source "$ROOT" --destination "$dest" \
         --config "$CHEZMOI_CFG" --refresh-externals=never --exclude=externals \
-        --override-data '{"hostname":"macbook-pro-m4","owner":"personal","havesudo":true,"testing":true,"shell":"zsh","chezmoi":{"os":"darwin"},"tools":{"brew":"brew"}}' \
+        --override-data '{"hostname":"macbook-pro-m4","owner":"personal","havesudo":true,"testing":true,"shell":"zsh","chezmoi":{"os":"darwin"}}' \
         apply --dry-run --force --no-pager
 
     run -0 env HOME="$dest" chezmoi --source "$ROOT" --destination "$dest" \
@@ -104,19 +110,22 @@ setup_file() {
     grep -iq 'ignoreunknown usekeychain' <<< "$output"
 }
 
-@test "Brewfile keeps macbook-air-m2 exclusions while including full apps on other Macs" {
+@test "mise bootstrap package fragments split macbook-air-m2 base packages from other-Mac extras" {
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
-        --override-data '{"hostname":"macbook-air-m2","owner":"personal","chezmoi":{"os":"darwin"}}' \
-        execute-template --file -- "$ROOT/home/dot_config/homebrew/Brewfile.tmpl"
-    [[ "$output" != *'cask "visual-studio-code"'* ]]
-    [[ "$output" == *'brew "mise"'* ]]
+        --override-data '{"hostname":"macbook-air-m2","owner":"personal","havesudo":true,"chezmoi":{"os":"darwin"}}' \
+        execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_02-install-system-packages.sh.tmpl"
+    [[ "$output" == *'10-macos-packages.toml hash:'* ]]
+    [[ "$output" != *'20-macos-extra-apps.toml hash:'* ]]
 
     run -0 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
-        --override-data '{"hostname":"macbook-pro-m4","owner":"personal","chezmoi":{"os":"darwin"}}' \
-        execute-template --file -- "$ROOT/home/dot_config/homebrew/Brewfile.tmpl"
-    [[ "$output" == *'cask "visual-studio-code"'* ]]
-    [[ "$output" == *'brew "r"'* ]]
-    [[ "$output" == *'brew "mise"'* ]]
+        --override-data '{"hostname":"macbook-pro-m4","owner":"personal","havesudo":true,"chezmoi":{"os":"darwin"}}' \
+        execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_02-install-system-packages.sh.tmpl"
+    [[ "$output" == *'10-macos-packages.toml hash:'* ]]
+    [[ "$output" == *'20-macos-extra-apps.toml hash:'* ]]
+
+    grep -q '"brew-cask:visual-studio-code"' "$ROOT/home/dot_config/mise/conf.d/20-macos-extra-apps.toml"
+    grep -q '"brew:r"' "$ROOT/home/dot_config/mise/conf.d/20-macos-extra-apps.toml"
+    run ! grep -q '"brew-cask:visual-studio-code"' "$ROOT/home/dot_config/mise/conf.d/10-macos-packages.toml"
 }
 
 @test "global mise config gates go-backend tools to darwin and keeps quarto-cli cross-platform" {
@@ -156,6 +165,7 @@ EOF
             --override-data '{"hostname":"macbook-air-m2","havesudo":true,"shell":"zsh","chezmoi":{"os":"darwin"}}' \
             execute-template --file -- "$ROOT/home/dot_${f}.tmpl" > "$zdot/.$f"
     done
+    run ! grep -Eq 'brew (shellenv|--prefix)' "$zdot/.zprofile" "$zdot/.zshrc"
 
     # shellcheck disable=SC2016
     run -0 --separate-stderr env -u EDITOR -u VSCODE_INJECTION HOME="$fake_home" ZDOTDIR="$zdot" \
@@ -173,10 +183,10 @@ EOF
     local profile="$BATS_TEST_TMPDIR/profile"
     local rc="$BATS_TEST_TMPDIR/rc"
     chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
-        execute-template '{{ template "startup/profile" (merge (dict "shell" "bash" "os" "linux" "hostname" "raven" "brew" "") .tools) }}' \
+        execute-template '{{ template "startup/profile" (merge (dict "shell" "bash" "os" "linux" "hostname" "raven") .tools) }}' \
         > "$profile"
     chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
-        execute-template '{{ template "startup/rc" (merge (dict "shell" "bash" "os" "linux" "hostname" "raven" "brew" "") .tools) }}' \
+        execute-template '{{ template "startup/rc" (merge (dict "shell" "bash" "os" "linux" "hostname" "raven") .tools) }}' \
         > "$rc"
 
     # shellcheck disable=SC2016

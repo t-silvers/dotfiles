@@ -42,23 +42,9 @@ SMOKE=1 chezmoi --source . --refresh-externals=never \
 
 for tmpl in "${bash_tmpls[@]}"; do
   echo "ShellCheck: $tmpl"
-  extra_args=()
-  case "$tmpl" in
-    *homebrew*)
-      brew_data='{"tools":{"brew":"/opt/homebrew/bin/brew"}}'
-      extra_args=(--override-data "$brew_data")
-      ;;
-  esac
-  if [[ "${#extra_args[@]}" -gt 0 ]]; then
-    SMOKE=1 chezmoi --source . --config "$tmp_cfg" \
-      --refresh-externals=never execute-template \
-      "${extra_args[@]}" --file -- "$tmpl" \
-      | shellcheck -s bash -
-  else
-    SMOKE=1 chezmoi --source . --config "$tmp_cfg" \
-      --refresh-externals=never execute-template --file -- "$tmpl" \
-      | shellcheck -s bash -
-  fi
+  SMOKE=1 chezmoi --source . --config "$tmp_cfg" \
+    --refresh-externals=never execute-template --file -- "$tmpl" \
+    | shellcheck -s bash -
 done
 
 for tmpl in "${zsh_tmpls[@]}"; do

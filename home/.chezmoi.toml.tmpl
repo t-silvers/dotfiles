@@ -55,9 +55,6 @@
 
 {{/* dynamic exec paths for tools */}}
 [data.tools]
-{{- if and ( $havesudo ) (eq .chezmoi.os "darwin" "linux") }}
-    brew = {{ get $software_config "brew" | quote }}
-{{- end }}
     chezmoi = {{ get $software_config "chezmoi" | quote }}
     code = {{ get $software_config "code" | quote }}
     curl = {{ get $software_config "curl" | quote }}
