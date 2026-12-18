@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#
+# vscode extensions hash: {{ .vscode.extensions | toJson | sha256sum }}
+#
+set -euo pipefail
+
+# shellcheck disable=SC1091
+source "$CHEZMOI_SOURCE_DIR/../utils.sh"
+
+code_bin={{ .tools.code | quote }}
+if ! command -v "$code_bin" &> /dev/null; then
+    warn "VS Code CLI not found ($code_bin). Skipping extension sync."
+    exit 0
+fi
+
+extensions=(
+{{- range .vscode.extensions }}
+    {{ . | quote }}
+{{- end }}
+)
+
+installed="$("$code_bin" --list-extensions | tr '[:upper:]' '[:lower:]')"
+missing=()
+for ext in "${extensions[@]}"; do
+    if ! printf '%s\n' "$installed" | grep -Fxiq -- "$ext"; then
+        missing+=("$ext")
+    fi
+done
+
+if [ "${#missing[@]}" -eq 0 ]; then
+    info "All VS Code extensions are already installed. Doing nothing."
+    exit 0
+fi
+
+info "Installing ${#missing[@]} missing VS Code extension(s)"
+for ext in "${missing[@]}"; do
+    "$code_bin" --install-extension "$ext"
+done

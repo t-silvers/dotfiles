@@ -15,9 +15,16 @@ software.json
 {{- end }}
 
 {{- if not .havesudo }}
-.config/homebrew
-.chezmoiscripts/*homebrew*
 .chezmoiscripts/*krb5*
+{{- end }}
+
+{{- if or (ne .chezmoi.os "darwin") (not .havesudo) }}
+.config/mise/conf.d
+.chezmoiscripts/*system-packages*
+{{- end }}
+
+{{- if or (ne .chezmoi.os "darwin") (not .havesudo) (eq .hostname "macbook-air-m2") }}
+.config/mise/conf.d/20-macos-extra-apps.toml
 {{- end }}
 
 {{- if ne .chezmoi.os "darwin" }}
@@ -26,6 +33,7 @@ Developer
 .codex
 .gemini
 .chezmoiscripts/*notion*
+.chezmoiscripts/*vscode*
 {{- end }}
 
 {{- if or (ne .chezmoi.os "darwin") (get . "testing" | default false) }}

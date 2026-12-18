@@ -1,6 +1,5 @@
 {
   "default": {
-    "brew": "brew",
     "chezmoi": "chezmoi",
     "code": "code",
     "curl": "curl",
@@ -15,10 +14,8 @@
     "zoxide": "zoxide"
   },
   "macbook-air-m2": {
-    "brew": "/opt/homebrew/bin/brew",
     "code": "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code",
     "gh": "/opt/homebrew/bin/gh",
-    "mise": "/opt/homebrew/bin/mise",
     "notion_cli": "/opt/homebrew/bin/ntn"
   }
 }

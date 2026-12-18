@@ -4,11 +4,9 @@ fi
 {{- if eq .shell "zsh" }}
 
 # Initialize zsh completion
-{{- if .brew }}
-if [ -n "${HOMEBREW_PREFIX:-}" ] && [ "{{ regexReplaceAllLiteral "^~/" .brew "$HOME/" }}" = "$HOMEBREW_PREFIX/bin/brew" ] && [ -d "$HOMEBREW_PREFIX/share/zsh/site-functions" ]; then
-    fpath+=("$HOMEBREW_PREFIX/share/zsh/site-functions")
-elif command -v {{ regexReplaceAllLiteral "^~/" .brew "$HOME/" | quote }} &> /dev/null; then
-    fpath+=("$({{ regexReplaceAllLiteral "^~/" .brew "$HOME/" | quote }} --prefix)/share/zsh/site-functions")
+{{- if eq .os "darwin" }}
+if [ -d /opt/homebrew/share/zsh/site-functions ]; then
+    fpath+=("/opt/homebrew/share/zsh/site-functions")
 fi
 {{- end }}
 if [ -d "$HOME/.zsh/completions" ]; then
@@ -35,12 +33,8 @@ if command -v {{ regexReplaceAllLiteral "^~/" .navi "$HOME/" | quote }} &> /dev/
 fi
 if command -v {{ regexReplaceAllLiteral "^~/" .ohmyposh "$HOME/" | quote }} &> /dev/null; then
 {{- if eq .os "darwin" }}
-    if [ -n "${HOMEBREW_PREFIX:-}" ] && [ -f "$HOMEBREW_PREFIX/opt/oh-my-posh/themes/marcduiker.omp.json" ]; then
-        omp_config="$HOMEBREW_PREFIX/opt/oh-my-posh/themes/marcduiker.omp.json"
-{{- if .brew }}
-    elif command -v {{ regexReplaceAllLiteral "^~/" .brew "$HOME/" | quote }} &> /dev/null; then
-        omp_config="$({{ regexReplaceAllLiteral "^~/" .brew "$HOME/" | quote }} --prefix oh-my-posh)/themes/marcduiker.omp.json"
-{{- end }}
+    if [ -f /opt/homebrew/opt/oh-my-posh/themes/marcduiker.omp.json ]; then
+        omp_config="/opt/homebrew/opt/oh-my-posh/themes/marcduiker.omp.json"
     else
         omp_config="marcduiker.omp.json"
     fi

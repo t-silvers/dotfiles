@@ -93,9 +93,35 @@ EOF
 
     SMOKE=1 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
         --override-data "{\"tools\":{\"mise\":\"$bin/mise\"}}" \
-        execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_04-install-mise-tools.sh.tmpl" \
+        execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_06-install-mise-tools.sh.tmpl" \
         > "$script"
 
     run -0 env HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
     [[ "$output" != *'ghp_secret_token'* ]]
+}
+
+@test "vscode extension script installs only missing extensions case-insensitively" {
+    local bin="$BATS_TEST_TMPDIR/bin"
+    local calls="$BATS_TEST_TMPDIR/calls"
+    local script="$BATS_TEST_TMPDIR/install-vscode.sh"
+    mkdir -p "$bin"
+
+    cat > "$bin/code" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = '--list-extensions' ]; then
+    printf 'Bierner.Markdown-Footnotes\n'
+    exit 0
+fi
+printf '%s\n' "\$*" >> "$calls"
+EOF
+    chmod +x "$bin/code"
+
+    SMOKE=1 chezmoi --source "$ROOT" --config "$CHEZMOI_CFG" --refresh-externals=never \
+        --override-data "{\"tools\":{\"code\":\"$bin/code\"},\"vscode\":{\"extensions\":[\"bierner.markdown-footnotes\",\"tamasfe.even-better-toml\"]}}" \
+        execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_07-install-vscode-extensions.sh.tmpl" \
+        > "$script"
+
+    run -0 env CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
+    [ -f "$calls" ]
+    [ "$(cat "$calls")" = "--install-extension tamasfe.even-better-toml" ]
 }

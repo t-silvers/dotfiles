@@ -124,16 +124,15 @@ tasks:
     cmds:
       - .github/scripts/delete-snapshot.sh {{.SNAPSHOT_DIR | shellQuote}} {{.DATE | shellQuote}}
 
-  brewfile:
-    desc: Write installed Homebrew/MAS/VS Code packages into a Brewfile
-    summary: |
-      Write installed taps, formulae, casks, MAS apps, and VS Code extensions
-      into a Brewfile while excluding non-Homebrew runtimes (go, uv, npm).
-
-      If FILE is provided, overwrites an existing Brewfile. If FILE is not
-      provided, writes the Brewfile to stdout.
+  packages:status:
+    desc: Show mise bootstrap system-package status
     cmds:
-      - brew bundle dump --file={{.FILE | default "-" | shellQuote}} --force --no-go --no-uv --no-npm
+      - mise bootstrap packages status
+
+  vscode:dump:
+    desc: Print installed VS Code extensions (sorted, lowercase)
+    cmds:
+      - code --list-extensions | tr '[:upper:]' '[:lower:]' | sort
 
   installer:
     desc: Generate a chezmoi install-init-shell.sh script for a GitHub user
