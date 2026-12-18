@@ -25,17 +25,3 @@ have_sudo() {
     fi
     info "User ${USER:-unknown} has sudo"
 }
-
-http_request_succeeded() {
-    local code curl_status=0
-    local url="$1"
-    shift
-    # Use --out-null instead of -o if curl >= 8.16
-    code="$(curl -s -w '%{response_code}\n' "$url" -o /dev/null)" || curl_status=$?
-    if [ "$curl_status" -ne 0 ]; then
-        err "$* (curl exit $curl_status)."
-    fi
-    if [ "$code" != "200" ]; then
-        err "$* (HTTP $code)."
-    fi
-}

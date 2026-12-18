@@ -14,11 +14,11 @@ set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/utils.sh"
 
 ghname=
-oflag=
+init_mode=--apply
 while getopts :g:o opt; do
 	case $opt in
 		g) ghname="$OPTARG" ;;
-		o) oflag=1 ;;
+		o) init_mode=--one-shot ;;
 		:|?) usage "[-g GITHUB_USERNAME] [-o]" ;;
 	esac >&2
 done
@@ -29,20 +29,20 @@ fi
 if [ ! "$ghname" ]; then
 	usage "[-g GITHUB_USERNAME]"
 fi
-if [ "$oflag" ]; then
+if [ "$init_mode" = --one-shot ]; then
 	info "Using chezmoi init --one-shot"
 fi
 
-check_github_username() {
-    local name="$1"
-    http_request_succeeded \
-        "https://api.github.com/users/$name" \
-        "GitHub user $name not found"
-}
-
 command -v curl &> /dev/null || err "curl not found"
 info "$(type curl)"
-check_github_username "$ghname"
+url="https://api.github.com/users/$ghname"
+error="GitHub user $ghname not found"
+# Use --out-null instead of -o if curl >= 8.16
+code="$(curl -s -w '%{response_code}\n' "$url" -o /dev/null)" \
+	|| err "$error (curl exit $?)."
+if [ "$code" != "200" ]; then
+	err "$error (HTTP $code)."
+fi
 info "Args: GITHUB_USERNAME=$ghname"
 
 info "Running on $(uname -s)"
@@ -62,19 +62,11 @@ if ! command -v chezmoi &> /dev/null; then
 	warn "Chezmoi not found"
 	info "Installing Chezmoi to $HOME/.local/bin and initializing dotfiles"
 	mkdir -p "$HOME/.local/bin"
-	if [ "$oflag" ]; then
-		sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init --one-shot "$ghname"
-	else
-		sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init --apply "$ghname"
-	fi
+	sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init "$init_mode" "$ghname"
 else
 	info "$(type chezmoi)"
 	info "Initializing dotfiles"
-	if [ "$oflag" ]; then
-		chezmoi init --one-shot "$ghname"
-	else
-		chezmoi init --apply "$ghname"
-	fi
+	chezmoi init "$init_mode" "$ghname"
 fi
 )
 
