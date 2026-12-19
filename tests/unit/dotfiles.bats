@@ -242,3 +242,28 @@ EOF
     [ -z "$output" ]
     [ -z "$stderr" ]
 }
+
+@test "software.json stays a flat string map whose host overrides use default tool keys" {
+    local tmpl="$BATS_TEST_TMPDIR/check-software.tmpl"
+    cat > "$tmpl" <<'EOF'
+{{- $sw := include "software.json" | fromJson -}}
+{{- if not (kindIs "map" $sw) -}}{{ fail "software.json root must be a JSON object" }}{{- end -}}
+{{- $def := get $sw "default" -}}
+{{- if or (not (kindIs "map" $def)) (eq (len $def) 0) -}}{{ fail "software.json requires non-empty default map" }}{{- end -}}
+{{- range $host, $tools := $sw -}}
+  {{- if not (kindIs "map" $tools) -}}{{ fail (printf "software.json host %q must be a map" $host) }}{{- end -}}
+  {{- range $k, $v := $tools -}}
+    {{- if or (not (kindIs "string" $v)) (eq $v "") -}}
+      {{ fail (printf "software.json %s.%s must be a non-empty string" $host $k) }}
+    {{- end -}}
+    {{- if and (ne $host "default") (not (hasKey $def $k)) -}}
+      {{ fail (printf "software.json host %s overrides unknown tool key %q" $host $k) }}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+ok={{ len $def }}
+EOF
+
+    run -0 chezmoi_isolated execute-template --file -- "$tmpl"
+    [[ "$output" == ok=* ]]
+}

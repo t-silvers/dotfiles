@@ -59,7 +59,18 @@ setup() {
     cat > "$bin/chezmoi" <<'EOF'
 #!/usr/bin/env bash
 [ "$SMOKE" = 1 ] || exit 2
-[[ "$*" == "--source $CHEZMOI_SOURCE_DIR --refresh-externals=never --config $CHEZMOI_CONFIG_FILE managed -i files" ]] || exit 2
+src="" cfg="" refresh=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --source) src="${2:-}"; shift 2 ;;
+        --config) cfg="${2:-}"; shift 2 ;;
+        --refresh-externals=never) refresh=1; shift ;;
+        managed) break ;;
+        *) exit 2 ;;
+    esac
+done
+[ "$src" = "$CHEZMOI_SOURCE_DIR" ] && [ "$cfg" = "$CHEZMOI_CONFIG_FILE" ] && [ "$refresh" -eq 1 ] || exit 2
+[ "$#" -eq 3 ] && [ "$1" = managed ] && [ "$2" = -i ] && [ "$3" = files ] || exit 2
 printf '%s\n' .netrc .zshenv '' nested/.netrc 'dir with spaces/.netrc' 'dir with spaces/.netrc.bak' missing
 EOF
     chmod +x "$bin/chezmoi"
@@ -96,8 +107,8 @@ echo .zshenv
 exit 42
 EOF
     chmod +x "$mock"
-    run -42 env HOME="$BATS_TEST_TMPDIR" XDG_CACHE_HOME="$cache" \
-        CHEZMOI_SOURCE_DIR="$ROOT/home" CHEZMOI_EXECUTABLE="$mock" \
+    run -42 env -u CHEZMOI_CONFIG_FILE HOME="$CHEZMOI_DEST" CHEZMOI_DEST_DIR="$CHEZMOI_DEST" \
+        XDG_CACHE_HOME="$cache" CHEZMOI_SOURCE_DIR="$ROOT/home" CHEZMOI_EXECUTABLE="$mock" \
         bash "$ROOT/home/.chezmoiscripts/run_before_01-backup-dotfiles.sh"
     [ -z "$(find "$cache" -name managed.txt)" ]
 }
@@ -137,7 +148,8 @@ echo "${MOCK_OS:-Darwin}"
 EOF
     cat > "$bin/security" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$CALLS"
+printf '[%s]' "$@" >> "$CALLS"
+printf '\n' >> "$CALLS"
 if [ "$1" = find-generic-password ] && [ "$3" = existing ]; then
     exit 0
 fi
@@ -158,15 +170,15 @@ EOF
     mock_keychain
     run -0 bats_pipe printf 'super-secret\n' \| bash "$ROOT/setup-keychain.sh" user:svc
     run ! grep -q 'super-secret' "$CALLS"
-    grep -Fxq 'add-generic-password -a user -s svc -w' "$CALLS"
+    grep -Fxq '[add-generic-password][-a][user][-s][svc][-w]' "$CALLS"
 }
 
 @test "setup-keychain.sh keeps existing accounts and splits on the first colon" {
     mock_keychain
     run -0 bash "$ROOT/setup-keychain.sh" 'existing:my service:host' existing::
     diff -u - "$CALLS" <<'EOF'
-find-generic-password -a existing -s my service:host
-find-generic-password -a existing -s :
+[find-generic-password][-a][existing][-s][my service:host]
+[find-generic-password][-a][existing][-s][:]
 EOF
 }
 
