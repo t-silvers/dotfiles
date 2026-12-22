@@ -1,10 +1,8 @@
-min_version = "2026.9.7"
+min_version = "2026.12.11"
 
 [tools]
 "aqua:asciinema/agg" = { version = "latest", os = ["darwin"] }
 "aqua:asciinema/asciinema" = { version = "latest", os = ["darwin"] }
-# aqua:denisidoro/navi only compatible w linux and windows
-"cargo:navi" = { version = "latest", os = ["darwin"] }
 # asdf:imagemagick fails with error
 "conda:imagemagick" = { version = "latest", os = ["darwin"] }
 "github:Fission-AI/OpenSpec" = { version = "latest", github_attestations = false }
@@ -30,6 +28,7 @@ min_version = "2026.9.7"
 "pypi:tox" = { version = "latest", os = ["darwin"] }
 antigravity-cli = { version = "latest", os = ["darwin"] }
 apm = "latest"
+arbitre = "latest"
 ast-grep = "latest"
 bats = "latest"
 biome = "latest"
@@ -47,6 +46,7 @@ gitleaks = { version = "latest", os = ["darwin"] }
 go = { version = "1.27", os = ["darwin"] }
 gomplate = { version = "latest", os = ["darwin"] }
 hyperfine = { version = "latest", os = ["darwin"] }
+# arbitre was called jactionlint before v3
 jactionlint = "latest"
 jq = "latest"
 lychee = "latest"
@@ -90,6 +90,7 @@ jobs = 2
 lockfile_platforms = ["macos-arm64", "linux-x64"]
 minimum_release_age = "30d"
 minimum_release_age_excludes = [
+  "arbitre",
   "github:Fission-AI/OpenSpec",
   "go:github.com/t-silvers/plumb/cmd/plumb",
 ]
