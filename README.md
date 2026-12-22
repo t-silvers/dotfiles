@@ -14,13 +14,88 @@ flowchart LR
   Dev -.->|"task diff / apply:dry-run"| Home
 ```
 
-Run `task --list` for available tasks.
-
 ### New Machine Bootstrap
 
 ```bash
 ./install.sh -g <GITHUB_USERNAME>       # install chezmoi (to ~/.local/bin) and apply
 ./install.sh -g <GITHUB_USERNAME> -o    # one-shot init without keeping source checkout
+```
+
+## Usage
+
+Run `task --list` in either checkout to list all tasks and aliases. Keep `~/.local/share/chezmoi` clean—only run file-editing tasks (`format`, `stanford-krb5`) in your dev checkout.
+
+### Develop & Verify
+
+Working directory: **dev checkout** (`<path/to/dotfiles>`).
+
+| Task                                         | Operation                                            |
+| -------------------------------------------- | ---------------------------------------------------- |
+| `task diff`                                  | Preview diff against `$HOME`                         |
+| `task dry-run` (`apply:dry-run`)             | Dry-run apply without modifying `$HOME`              |
+| `task render -- <path>` (`execute-template`) | Render a template to stdout                          |
+| `task format`                                | Format tracked files and mise configs                |
+| `task lint`                                  | Lint files, schemas, shell scripts, and mise configs |
+| `task test [-- <bats-args>]`                 | Run Bats unit tests                                  |
+| `task check` (`test:ci`)                     | Run `lint`, hermetic dry-run, and `test`             |
+| `task stanford-krb5`                         | Refresh `home/kerberos/stanford_krb5.conf`           |
+
+### Apply & Maintain
+
+Working directory: **`~/.local/share/chezmoi`** or **dev checkout** (or from anywhere via `task -d ~/.local/share/chezmoi <task>`).
+
+| Task                                                           | Operation                                                  |
+| -------------------------------------------------------------- | ---------------------------------------------------------- |
+| `task update-i` (`update:interactive`)                         | Pull `origin/main`, preview diff, and prompt to apply      |
+| `task update`                                                  | Pull `origin/main` and prompt to apply                     |
+| `task packages:status`                                         | Show macOS mise bootstrap package status                   |
+| `task vscode:dump`                                             | Print installed VS Code extensions (macOS)                 |
+| `task clean DATE=<YYYY-MM-DD[/HH-MM-SS]>` (`delete-snapshots`) | Delete a dated backup snapshot (requires `XDG_CACHE_HOME`) |
+| `task installer GITHUB_USERNAME=<user>`                        | Generate a chezmoi bootstrap script                        |
+
+`update` and `update-i` exclude recurring `always` scripts from status/diff checks and skip applying (and prompting) when already up to date; pass `-y` to skip confirmation or `-f` (e.g., `task -f update-i`) to force.
+
+### Examples
+
+Edit a file in your dev checkout, verify, push, and apply to `$HOME`:
+
+```bash
+$ cd <path/to/dotfiles>
+$ # edit files (e.g., under home/)
+$ task format
+$ task diff
+$ task check
+$ git add <files> && git commit -m "<message>" && git push
+$ task update-i    # pulls origin/main into ~/.local/share/chezmoi and applies to $HOME
+```
+
+Preview local changes and run full verification before pushing:
+
+```bash
+$ cd <path/to/dotfiles>
+$ task diff
+$ task check
+```
+
+Render a chezmoi template to inspect output:
+
+```bash
+$ cd <path/to/dotfiles>
+$ task render -- home/dot_ssh/config.tmpl
+```
+
+Pull remote updates and apply on another host (including clusters without a dev checkout):
+
+```bash
+$ cd ~/.local/share/chezmoi
+$ task update-i
+```
+
+Delete an old dotfile backup snapshot:
+
+```bash
+$ cd ~/.local/share/chezmoi
+$ task clean DATE=2026-12-22
 ```
 
 ## Package Ownership

@@ -2,11 +2,7 @@
 #
 # /etc/krb5.conf hash: {{ include "kerberos/mpcdf_krb5.conf" | sha256sum }}
 #
-set -euo pipefail
-
-# shellcheck disable=SC1091
-source "$CHEZMOI_SOURCE_DIR/../utils.sh"
-
+{{ template "hook-init" . }}
 if [ -f /etc/krb5.conf ] && cmp -s {{ .files.krb5.mpcdf | quote }} /etc/krb5.conf; then
     info "Kerberos config (/etc/krb5.conf) is already up to date. Doing nothing."
     exit 0

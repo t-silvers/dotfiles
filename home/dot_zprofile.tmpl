@@ -1,7 +1,1 @@
-{{- template "startup/profile"
-dict
-"shell" "zsh"
-"os" .chezmoi.os
-"hostname" .hostname
-"code" .tools.code
-"mise" .tools.mise -}}
+{{- template "startup/profile" (merge (dict "shell" "zsh" "os" .chezmoi.os "hostname" .hostname) .tools) -}}

@@ -2,22 +2,7 @@
 #
 # .config/mise/config.toml hash: {{ include "dot_config/mise/config.toml" | sha256sum }}
 #
-set -euo pipefail
-
-# shellcheck disable=SC1091
-source "$CHEZMOI_SOURCE_DIR/../utils.sh"
-
-mise_bin=""
-for candidate in "$HOME/.local/bin/mise" {{ .tools.mise | quote }}; do
-    if command -v "$candidate" &> /dev/null; then
-        mise_bin="$candidate"
-        break
-    fi
-done
-if [ -z "$mise_bin" ]; then
-    err "mise-en-place not found ({{ .tools.mise }}). Aborting."
-fi
-
+{{ template "mise-init" . }}
 if ! "$mise_bin" token github > /dev/null 2>&1; then
     warn "mise could not find a GitHub token. Will try to fix. See {{ .urls.mise.github_tokens }}"
     if ! command -v {{ .tools.gh | quote }} &> /dev/null; then

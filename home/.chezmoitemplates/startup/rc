@@ -23,19 +23,15 @@ export HISTSIZE=10000
 {{- if eq .shell "bash" }}
 export HISTFILESIZE=100000
 export HISTTIMEFORMAT=': %Y-%m-%d_%H:%M:%S; '
-{{- else if eq .shell "zsh" }}
-SAVEHIST=100000
-HISTFILE="${HISTFILE:-${ZDOTDIR:-$HOME}/.zsh_history}"
-setopt extendedhistory
-{{- end }}
-
-{{- if eq .shell "bash" }}
 shopt -s autocd
 shopt -s dotglob
 shopt -s histappend
 export HISTCONTROL=ignoreboth:erasedups
 set -o noclobber
 {{- else if eq .shell "zsh" }}
+SAVEHIST=100000
+HISTFILE="${HISTFILE:-${ZDOTDIR:-$HOME}/.zsh_history}"
+setopt extendedhistory
 setopt autocd
 setopt dotglob
 setopt histignoredups
