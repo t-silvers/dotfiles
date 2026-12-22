@@ -4,20 +4,17 @@ tasks:
   # -- Daily operations
 
   update:
-    desc: Pull and apply remote updates into destination
-    interactive: true
-    deps: [update:clean]
+    desc: Pull remote updates and prompt before chezmoi apply
     cmds:
-      - chezmoi update --init
+      - task: update:pull
+      - task: update:apply
 
   update:interactive:
     desc: Pull remote updates, preview diff, and prompt before chezmoi apply
     aliases: [update-i]
-    interactive: true
-    prompt: Apply changes from remote?
-    deps: [update:preview]
     cmds:
-      - chezmoi apply --init
+      - task: update:preview
+      - task: update:apply
 
   update:clean:
     internal: true
@@ -27,19 +24,35 @@ tasks:
       - sh: test -z "$(chezmoi git -- status --porcelain)"
         msg: Chezmoi working tree has uncommitted changes; reconcile or reset it first
 
-  update:preview:
+  update:pull:
     internal: true
     deps: [update:clean]
     cmds:
       - chezmoi git -- pull --ff-only
-      - chezmoi diff
+      - chezmoi init
+
+  update:preview:
+    internal: true
+    interactive: true
+    deps: [update:pull]
+    cmds:
+      - chezmoi diff --exclude=always
+
+  update:apply:
+    internal: true
+    interactive: true
+    prompt: Apply changes from remote?
+    status:
+      - out="$(SMOKE=1 chezmoi status --exclude=always)" && [ -z "$out" ]
+    cmds:
+      - chezmoi apply
 
   diff:
     desc: Preview diff between dev source and destination
     interactive: true
     env: { SMOKE: '1' }
     cmds:
-      - chezmoi --source . --refresh-externals=never diff
+      - chezmoi --source . --refresh-externals=never diff --exclude=always
 
   apply:dry-run:
     desc: Dry-run chezmoi apply from dev source without modifying destination
