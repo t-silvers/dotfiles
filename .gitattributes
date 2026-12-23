@@ -2,3 +2,5 @@
 home/.chezmoitemplates/** linguist-detectable=true linguist-language=gotmpl
 *.yml linguist-language=yaml linguist-detectable=true
 *.yaml linguist-language=yaml linguist-detectable=true
+# mise verifies lock sidecars by exact SHA-256 digest; prevent CRLF conversion.
+.mise/locks/** -text
