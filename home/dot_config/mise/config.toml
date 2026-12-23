@@ -36,7 +36,6 @@ chezmoi = "latest"
 codex = { version = "latest", os = ["darwin"] }
 colima = { version = "latest", os = ["darwin"] }
 cue = "latest"
-dasel = { version = "latest", os = ["darwin"] }
 docker-cli = { version = "latest", os = ["darwin"] }
 duckdb = "latest"
 fnox = { version = "latest", os = ["darwin"] }
