@@ -62,6 +62,8 @@ setup() {
     [[ "$output" == *'.codex/hooks.json'* ]]
     [[ "$output" == *'.gemini/config/hooks.json'* ]]
     [[ "$output" == *'.config/mise/conf.d/10-macos-packages.toml'* ]]
+    [[ "$output" == *'.config/mise/hooks/sync-opengrep-rules.sh'* ]]
+    [[ "$output" == *'.config/mise/hooks/sync-osv-db.sh'* ]]
     [[ "$output" != *'.config/mise/conf.d/20-macos-extra-apps.toml'* ]]
     [[ "$output" != *'.config/homebrew'* ]]
     [[ "$output" != *'.gemini/config/skills.json'* ]]
@@ -89,6 +91,8 @@ setup() {
     [[ "$output" != *'.gemini'* ]]
     [[ "$output" != *'.config/homebrew'* ]]
     [[ "$output" != *'.config/mise/conf.d'* ]]
+    [[ "$output" == *'.config/mise/hooks/sync-opengrep-rules.sh'* ]]
+    [[ "$output" == *'.config/mise/hooks/sync-osv-db.sh'* ]]
     [[ "$output" != *'.netrc'* ]]
     [[ "$output" != *'Developer'* ]]
     [[ "$output" != *'.config/mise/README.md'* ]]
@@ -266,37 +270,4 @@ EOF
 
     run -0 chezmoi_isolated execute-template --file -- "$tmpl"
     [[ "$output" == ok=* ]]
-}
-
-@test "global mise config declares cross-platform audit scanners, postinstall hooks, and XDG env" {
-    local tmpl="$BATS_TEST_TMPDIR/check-audit-mise.tmpl"
-    cat > "$tmpl" <<'EOF'
-{{- $cfg := include "dot_config/mise/config.toml" | fromToml -}}
-{{- $og := index $cfg.tools "opengrep" -}}
-{{- $osv := index $cfg.tools "osv-scanner" -}}
-og_os={{ get $og "os" | default "cross-platform" }}
-og_post={{ get $og "postinstall" | default "" }}
-osv_os={{ get $osv "os" | default "cross-platform" }}
-osv_post={{ get $osv "postinstall" | default "" }}
-env_og={{ get $cfg.env "OPENGREP_RULES" | default "" }}
-env_osv={{ get $cfg.env "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY" | default "" }}
-EOF
-
-    run -0 chezmoi_isolated execute-template --file -- "$tmpl"
-    [[ "$output" == *'og_os=cross-platform'* ]]
-    [[ "$output" == *'og_post='*'/mise/hooks/sync-opengrep-rules.sh'* ]]
-    [[ "$output" == *'osv_os=cross-platform'* ]]
-    [[ "$output" == *'osv_post='*'/mise/hooks/sync-osv-db.sh'* ]]
-    [[ "$output" == *'env_og={{ xdg_data_home }}/opengrep-rules'* ]]
-    [[ "$output" == *'env_osv={{ xdg_cache_home }}/osv-scanner'* ]]
-
-    run -0 chezmoi_isolated --exclude=externals \
-        --override-data '{"hostname":"macbook-air-m2","owner":"personal","havesudo":true,"chezmoi":{"os":"darwin"}}' managed
-    [[ "$output" == *'.config/mise/hooks/sync-opengrep-rules.sh'* ]]
-    [[ "$output" == *'.config/mise/hooks/sync-osv-db.sh'* ]]
-
-    run -0 chezmoi_isolated --exclude=externals \
-        --override-data '{"hostname":"raven","owner":"mpcdf","havesudo":false,"shell":"bash","chezmoi":{"os":"linux"}}' managed
-    [[ "$output" == *'.config/mise/hooks/sync-opengrep-rules.sh'* ]]
-    [[ "$output" == *'.config/mise/hooks/sync-osv-db.sh'* ]]
 }

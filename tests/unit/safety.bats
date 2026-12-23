@@ -299,3 +299,191 @@ EOF
     [ ! -e "$poison/.zshrc" ]
     [ ! -e "$poison/.bashrc" ]
 }
+
+@test "mise per-tool postinstall hooks fire on install with rendered XDG env" {
+    local work="$BATS_TEST_TMPDIR/work"
+    local plugin="$BATS_TEST_TMPDIR/plugin"
+    local cfg_dir="$BATS_TEST_TMPDIR/mise-cfg"
+    local data_dir="$BATS_TEST_TMPDIR/mise-data"
+    local cache_dir="$BATS_TEST_TMPDIR/mise-cache"
+    local state_dir="$BATS_TEST_TMPDIR/mise-state"
+    local fake_home="$BATS_TEST_TMPDIR/fake-home"
+    local xdg_data="$BATS_TEST_TMPDIR/xdg-data"
+    local xdg_cache="$BATS_TEST_TMPDIR/xdg-cache"
+    local calls="$BATS_TEST_TMPDIR/hook-calls"
+    local tmpl="$BATS_TEST_TMPDIR/extract-postinstall.tmpl"
+
+    mkdir -p "$work" "$plugin/bin" "$cfg_dir" "$data_dir" "$cache_dir" "$state_dir" "$fake_home/.config/mise/hooks"
+
+    cat > "$plugin/bin/list-all" <<'EOF'
+#!/usr/bin/env bash
+echo "1.0.0"
+EOF
+    cat > "$plugin/bin/install" <<'EOF'
+#!/usr/bin/env bash
+mkdir -p "$ASDF_INSTALL_PATH/bin"
+printf '#!/usr/bin/env bash\necho ok\n' > "$ASDF_INSTALL_PATH/bin/dummy"
+chmod +x "$ASDF_INSTALL_PATH/bin/dummy"
+EOF
+    chmod +x "$plugin/bin/list-all" "$plugin/bin/install"
+
+    for hook in sync-opengrep-rules.sh sync-osv-db.sh; do
+        cat > "$fake_home/.config/mise/hooks/$hook" <<EOF
+#!/usr/bin/env bash
+printf '%s|og=%s|osv=%s\n' "$hook" "\${OPENGREP_RULES:-}" "\${OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY:-}" >> "$calls"
+EOF
+        chmod +x "$fake_home/.config/mise/hooks/$hook"
+    done
+
+    cat > "$tmpl" <<'EOF'
+{{- $cfg := include "dot_config/mise/config.toml" | fromToml -}}
+{{- $og := index $cfg.tools "opengrep" -}}
+{{- $osv := index $cfg.tools "osv-scanner" -}}
+[tools]
+dummy-og = { version = "1.0.0", postinstall = {{ index $og "postinstall" | toJson }} }
+dummy-osv = { version = "1.0.0", postinstall = {{ index $osv "postinstall" | toJson }} }
+
+[env]
+OPENGREP_RULES = {{ index $cfg.env "OPENGREP_RULES" | toJson }}
+OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY = {{ index $cfg.env "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY" | toJson }}
+EOF
+    chezmoi_isolated execute-template --file -- "$tmpl" > "$cfg_dir/config.toml"
+
+    run -0 env -u MISE_ENV -u MISE_OVERRIDE_CONFIG_FILENAMES -u OPENGREP_RULES -u OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY \
+        HOME="$fake_home" \
+        XDG_CONFIG_HOME="$fake_home/.config" \
+        XDG_DATA_HOME="$xdg_data" \
+        XDG_CACHE_HOME="$xdg_cache" \
+        MISE_CONFIG_DIR="$cfg_dir" \
+        MISE_DATA_DIR="$data_dir" \
+        MISE_CACHE_DIR="$cache_dir" \
+        MISE_STATE_DIR="$state_dir" \
+        MISE_CEILING_PATHS="$BATS_TEST_TMPDIR" \
+        MISE_GLOBAL_CONFIG_FILE="$cfg_dir/config.toml" \
+        bash -c '
+            set -euo pipefail
+            cd "$1"
+            mise trust "$MISE_CONFIG_DIR/config.toml"
+            mise plugin link dummy-og "$2"
+            mise plugin link dummy-osv "$2"
+            mise install dummy-og dummy-osv
+        ' -- "$work" "$plugin"
+
+    grep -Fxq "sync-opengrep-rules.sh|og=$xdg_data/opengrep-rules|osv=$xdg_cache/osv-scanner" "$calls"
+    grep -Fxq "sync-osv-db.sh|og=$xdg_data/opengrep-rules|osv=$xdg_cache/osv-scanner" "$calls"
+}
+
+@test "sync-osv-db.sh downloads OSV archives, refreshes conditionally, and preserves DB on failure" {
+    local bin="$BATS_TEST_TMPDIR/bin"
+    local cache_root="$BATS_TEST_TMPDIR/osv-cache"
+    local calls="$BATS_TEST_TMPDIR/curl-calls"
+    mkdir -p "$bin"
+
+    cat > "$bin/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$CURL_CALLS"
+out="" cond=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -o) out="$2"; shift 2 ;;
+        -z) cond="$2"; shift 2 ;;
+        *) shift ;;
+    esac
+done
+if [ "${CURL_FAIL:-0}" = 1 ]; then
+    printf 'partial-corrupt' > "$out"
+    exit 22
+fi
+if [ -n "$cond" ]; then
+    # Simulate HTTP 304 Not Modified: leave output file empty
+    exit 0
+fi
+printf 'PK\005\006fixture-zip\n' > "$out"
+EOF
+    chmod +x "$bin/curl"
+
+    # Initial sync fetches all 4 default ecosystems into osv-scalibr/<eco>/all.zip
+    run -0 env PATH="$bin:$PATH" CURL_CALLS="$calls" OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$cache_root" \
+        bash "$ROOT/home/dot_config/mise/hooks/executable_sync-osv-db.sh"
+    for eco in PyPI crates.io Go npm; do
+        [ -s "$cache_root/osv-scalibr/$eco/all.zip" ]
+        grep -Fq "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip" "$calls"
+    done
+    [ -z "$(find "$cache_root" -name '.all.zip.*')" ]
+
+    # Re-run uses -z <dest> conditional check and keeps existing DB intact on HTTP 304
+    : > "$calls"
+    run -0 env PATH="$bin:$PATH" CURL_CALLS="$calls" OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$cache_root" \
+        OSV_OFFLINE_ECOSYSTEMS="PyPI" \
+        bash "$ROOT/home/dot_config/mise/hooks/executable_sync-osv-db.sh"
+    grep -Fq -- "-z $cache_root/osv-scalibr/PyPI/all.zip" "$calls"
+    grep -Fq 'fixture-zip' "$cache_root/osv-scalibr/PyPI/all.zip"
+    [ -z "$(find "$cache_root" -name '.all.zip.*')" ]
+
+    # Failed download exits non-zero, removes partial temp file, and preserves prior DB
+    run -22 env PATH="$bin:$PATH" CURL_CALLS="$calls" CURL_FAIL=1 \
+        OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$cache_root" \
+        OSV_OFFLINE_ECOSYSTEMS="PyPI" \
+        bash "$ROOT/home/dot_config/mise/hooks/executable_sync-osv-db.sh"
+    grep -Fq 'fixture-zip' "$cache_root/osv-scalibr/PyPI/all.zip"
+    [ -z "$(find "$cache_root" -name '.all.zip.*')" ]
+}
+
+@test "sync-opengrep-rules.sh fetches curated rule packs, strips non-rule files, and updates incrementally" {
+    local tob="$BATS_TEST_TMPDIR/tob-repo"
+    local og="$BATS_TEST_TMPDIR/og-repo"
+    local xdg_data="$BATS_TEST_TMPDIR/data"
+    local xdg_cache="$BATS_TEST_TMPDIR/cache"
+
+    make_rule_repo() {
+        local dir="$1"
+        mkdir -p "$dir/python" "$dir/apex"
+        git -C "$dir" init -q -b main
+        git -C "$dir" config user.email test@example.com
+        git -C "$dir" config user.name Test
+        git -C "$dir" config uploadpack.allowFilter true
+        printf 'repos: []\n' > "$dir/.pre-commit-config.yaml"
+        printf 'rules:\n  - id: v1-rule\n' > "$dir/python/ok.yaml"
+        printf 'rules:\n  - id: drop-me\n' > "$dir/python/old.yml"
+        printf 'print("fixture")\n' > "$dir/python/ok.py"
+        printf 'rules:\n  - id: excluded-lang\n' > "$dir/apex/excluded.yaml"
+        git -C "$dir" add .
+        git -C "$dir" commit -q -m init
+    }
+    make_rule_repo "$tob"
+    make_rule_repo "$og"
+
+    run_sync() {
+        env -u OPENGREP_RULES_DIR \
+            XDG_DATA_HOME="$xdg_data" \
+            XDG_CACHE_HOME="$xdg_cache" \
+            GIT_CONFIG_COUNT=2 \
+            GIT_CONFIG_KEY_0="url.file://$tob.insteadOf" \
+            GIT_CONFIG_VALUE_0="https://github.com/trailofbits/semgrep-rules.git" \
+            GIT_CONFIG_KEY_1="url.file://$og.insteadOf" \
+            GIT_CONFIG_VALUE_1="https://github.com/opengrep/opengrep-rules.git" \
+            bash "$ROOT/home/dot_config/mise/hooks/executable_sync-opengrep-rules.sh"
+    }
+
+    run -0 run_sync
+    for pack in trailofbits opengrep-rules; do
+        [ -f "$xdg_data/opengrep-rules/$pack/python/ok.yaml" ]
+        [ -f "$xdg_data/opengrep-rules/$pack/python/old.yml" ]
+        [ ! -e "$xdg_data/opengrep-rules/$pack/.pre-commit-config.yaml" ]
+        [ ! -e "$xdg_data/opengrep-rules/$pack/python/ok.py" ]
+        [ ! -e "$xdg_data/opengrep-rules/$pack/apex" ]
+        [ ! -e "$xdg_data/opengrep-rules/$pack/.git" ]
+    done
+
+    # Upstream update adds a rule and removes an old rule; re-sync replaces packs cleanly
+    printf 'rules:\n  - id: v2-rule\n' > "$tob/python/ok.yaml"
+    rm "$tob/python/old.yml"
+    git -C "$tob" add -A
+    git -C "$tob" commit -q -m update
+
+    run -0 run_sync
+    grep -Fq 'v2-rule' "$xdg_data/opengrep-rules/trailofbits/python/ok.yaml"
+    [ ! -e "$xdg_data/opengrep-rules/trailofbits/python/old.yml" ]
+    [ -z "$(find "$xdg_data/opengrep-rules" -maxdepth 1 \( -name '.staging.*' -o -name '.prev-*' \))" ]
+}
