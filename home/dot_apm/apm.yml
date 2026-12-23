@@ -14,6 +14,8 @@ dependencies:
   apm:
     - name: agent-catalog-manager
       marketplace: agent-catalog
+    - name: tool-radar
+      marketplace: agent-catalog
   mcp:
     - name: io.github.upstash/context7
       targets:
