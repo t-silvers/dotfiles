@@ -5,8 +5,9 @@ if ! command -v {{ .tools.rclone | replace "'" "'\\''" | squote }} &> /dev/null;
     err "rclone not found ({{ .tools.rclone }}). Aborting."
 fi
 
+existing_remotes="$({{ .tools.rclone | replace "'" "'\\''" | squote }} listremotes)"
 {{ range ( .rclone.listremotes | uniq ) -}}
-if ! {{ $.tools.rclone | replace "'" "'\\''" | squote }} listremotes | grep -Fxq {{ printf "%s:" . | replace "'" "'\\''" | squote }}; then
+if ! grep -Fxq {{ printf "%s:" . | replace "'" "'\\''" | squote }} <<<"$existing_remotes"; then
     info {{ printf "Creating rclone remote %s" . | replace "'" "'\\''" | squote }}
     {{- $config := get $.rclone.remotes ( . ) }}
     {{ $.tools.rclone | replace "'" "'\\''" | squote }} config create {{ get $config "name" | replace "'" "'\\''" | squote }} \
