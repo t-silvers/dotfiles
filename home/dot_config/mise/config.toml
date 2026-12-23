@@ -55,6 +55,8 @@ node = "26.7"
 nono = { version = "latest", os = ["darwin"] }
 oh-my-posh = { version = "latest", os = ["linux"] }
 ollama = { version = "latest", os = ["darwin"] }
+opengrep = { version = "latest", postinstall = "\"${XDG_CONFIG_HOME:-$HOME/.config}/mise/hooks/sync-opengrep-rules.sh\"" }
+osv-scanner = { version = "latest", postinstall = "\"${XDG_CONFIG_HOME:-$HOME/.config}/mise/hooks/sync-osv-db.sh\"" }
 pandoc = "latest"
 postgres = { version = "latest", os = ["darwin"] }
 pre-commit = "latest"
@@ -119,5 +121,7 @@ prune_after = "24h"
 
 [env]
 GOTOOLCHAIN = "local"
+OPENGREP_RULES = "{{ xdg_data_home }}/opengrep-rules"
 OPENSPEC_TELEMETRY = "0"
+OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY = "{{ xdg_cache_home }}/osv-scanner"
 UV_PYTHON_PREFERENCE = "only-system"

@@ -10,6 +10,7 @@ scripts=(
   setup-keychain.sh
   utils.sh
   home/.chezmoiscripts/run_before_01-backup-dotfiles.sh
+  home/dot_config/mise/hooks/executable_*.sh
   .github/scripts/*.sh
   tests/unit/*.bats
 )
