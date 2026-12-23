@@ -4,6 +4,9 @@
 !.github
 !.gitignore
 !.gitkeep
+!.mise/
+.mise/*
+!.mise/locks/
 openspec/
 mise.local.toml
 mise.*.local.toml
