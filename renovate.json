@@ -1,9 +1,19 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>t-silvers/github-actions//renovate/base.json5"],
-  "ignorePaths": [".dev/**", ".dev_mise.toml", "tests/**"],
+  "ignorePaths": [
+    ".dev/**",
+    ".dev_mise.toml",
+    ".mise/**",
+    "mise.lock",
+    "mise.toml",
+    "tests/**"
+  ],
   "mise": {
     "enabled": true,
+    "lockFileMaintenance": {
+      "enabled": false
+    },
     "managerFilePatterns": ["home/dot_config/mise/config.toml"]
   },
   "packageRules": [{ "matchManagers": ["mise"], "automerge": false }]
