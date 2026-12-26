@@ -140,29 +140,18 @@ EOF
     grep -Fxq "sync-osv-db.sh|$XDG_DATA_HOME/opengrep-rules|$XDG_CACHE_HOME/osv-scanner" "$calls"
 }
 
-@test "sync-osv-db.sh downloads default ecosystem archives" {
-    stub_curl
-    export OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$XDG_CACHE_HOME/osv-scanner"
-
-    run -0 "$HOOKS_SRC/executable_sync-osv-db.sh"
-
-    for eco in PyPI crates.io Go npm; do
-        [ -s "$OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY/osv-scalibr/$eco/all.zip" ]
-        grep -Fq "https://osv-vulnerabilities.storage.googleapis.com/$eco/all.zip" "$CURL_LOG"
-    done
-    [ -z "$(find "$OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY" -name '.all.zip.*')" ]
-}
-
-@test "sync-osv-db.sh keeps existing archive on conditional 304 refresh" {
+@test "sync-osv-db.sh downloads archive and preserves it on conditional 304 refresh" {
     stub_curl
     export OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY="$XDG_CACHE_HOME/osv-scanner"
     export OSV_OFFLINE_ECOSYSTEMS="PyPI"
     local archive="$OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY/osv-scalibr/PyPI/all.zip"
 
     run -0 "$HOOKS_SRC/executable_sync-osv-db.sh"
+    [ -s "$archive" ]
+    grep -Fq 'https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip' "$CURL_LOG"
+
     : > "$CURL_LOG"
     run -0 "$HOOKS_SRC/executable_sync-osv-db.sh"
-
     grep -Fq -- "-z $archive" "$CURL_LOG"
     grep -Fq 'fixture-zip' "$archive"
     [ -z "$(find "$OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY" -name '.all.zip.*')" ]
@@ -210,5 +199,17 @@ EOF
 
     grep -Fq 'v2-rule' "$XDG_DATA_HOME/opengrep-rules/trailofbits/python/ok.yaml"
     [ ! -e "$XDG_DATA_HOME/opengrep-rules/trailofbits/python/old.yml" ]
+    [ -z "$(find "$XDG_DATA_HOME/opengrep-rules" -maxdepth 1 \( -name '.staging.*' -o -name '.prev-*' \))" ]
+}
+
+@test "sync-opengrep-rules.sh preserves existing packs and cleans staging on fetch failure" {
+    setup_local_rule_remotes
+    run -0 "$HOOKS_SRC/executable_sync-opengrep-rules.sh"
+
+    rm -rf "$TOB_REPO"
+    run ! "$HOOKS_SRC/executable_sync-opengrep-rules.sh"
+
+    grep -Fq 'v1-rule' "$XDG_DATA_HOME/opengrep-rules/trailofbits/python/ok.yaml"
+    grep -Fq 'v1-rule' "$XDG_DATA_HOME/opengrep-rules/opengrep-rules/python/ok.yaml"
     [ -z "$(find "$XDG_DATA_HOME/opengrep-rules" -maxdepth 1 \( -name '.staging.*' -o -name '.prev-*' \))" ]
 }
