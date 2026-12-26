@@ -7,7 +7,23 @@ bindkey -e
 {{- end }}
 {{ template "startup/interactive" . }}
 
+# Editor: default -> VS Code; plain SSH, dumb TERM, or no VS Code -> vi
+export EDITOR="vi"
+if [ "${TERM:-dumb}" != "dumb" ] && command -v code >/dev/null 2>&1; then
+{{- if eq .os "darwin" }}
+    if [ -z "${SSH_CONNECTION:-}${SSH_CLIENT:-}${SSH_TTY:-}" ] || [ -S "${VSCODE_IPC_HOOK_CLI:-}" ]; then
+        export EDITOR="code --wait"
+    fi
+{{- else }}
+    if [ -S "${VSCODE_IPC_HOOK_CLI:-}" ]; then
+        export EDITOR="code --wait"
+    fi
+{{- end }}
+fi
+export VISUAL="$EDITOR"
+export SUDO_EDITOR="vi"
 {{- if eq .hostname "raven" "viper" }}
+
 export TMP="${TMP:-/tmp}"
 export TMPPREFIX="${TMPPREFIX:-$TMP/bash}"
 export TMPDIR="$TMPPREFIX.${RANDOM}${RANDOM}${RANDOM}"
@@ -56,7 +72,12 @@ bind '"{{ $k }}": {{ $m }}'
 {{- else if eq .shell "zsh" -}}
 {{   range $k, $m := $keyBindings -}}
 bindkey "{{ $k }}" {{ $m | replace "history" "history-beginning" }}
-{{   end }}
+{{   end -}}
+bindkey "^[[3~" delete-char
+bindkey "^[OH" beginning-of-line
+bindkey "^[[H" beginning-of-line
+bindkey "^[OF" end-of-line
+bindkey "^[[F" end-of-line
 {{- end }}
 
 alias ..='cd ..'
