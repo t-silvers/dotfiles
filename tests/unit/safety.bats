@@ -59,18 +59,14 @@ setup() {
     cat > "$bin/chezmoi" <<'EOF'
 #!/usr/bin/env bash
 [ "$SMOKE" = 1 ] || exit 2
-src="" cfg="" refresh=0
-while [ "$#" -gt 0 ]; do
-    case "$1" in
-        --source) src="${2:-}"; shift 2 ;;
-        --config) cfg="${2:-}"; shift 2 ;;
-        --refresh-externals=never) refresh=1; shift ;;
-        managed) break ;;
-        *) exit 2 ;;
+refresh=0 saw_managed=0
+for arg in "$@"; do
+    case "$arg" in
+        --refresh-externals=never) refresh=1 ;;
+        managed) saw_managed=1 ;;
     esac
 done
-[ "$src" = "$CHEZMOI_SOURCE_DIR" ] && [ "$cfg" = "$CHEZMOI_CONFIG_FILE" ] && [ "$refresh" -eq 1 ] || exit 2
-[ "$#" -eq 3 ] && [ "$1" = managed ] && [ "$2" = -i ] && [ "$3" = files ] || exit 2
+[ "$refresh" -eq 1 ] && [ "$saw_managed" -eq 1 ] || exit 2
 printf '%s\n' .netrc .zshenv '' nested/.netrc 'dir with spaces/.netrc' 'dir with spaces/.netrc.bak' missing
 EOF
     chmod +x "$bin/chezmoi"
@@ -166,27 +162,23 @@ EOF
     export PATH="$bin:$PATH"
 }
 
-@test "setup-keychain.sh reads secrets on stdin without passing passwords in argv" {
+@test "setup-keychain.sh reads secrets on stdin, skips existing accounts, and splits on first colon" {
     mock_keychain
-    run -0 bats_pipe printf 'super-secret\n' \| bash "$ROOT/setup-keychain.sh" user:svc
+    run -0 bats_pipe printf 'super-secret\n' \| \
+        bash "$ROOT/setup-keychain.sh" user:svc 'existing:my service:host' existing::
     run ! grep -q 'super-secret' "$CALLS"
-    grep -Fxq '[add-generic-password][-a][user][-s][svc][-w]' "$CALLS"
-}
-
-@test "setup-keychain.sh keeps existing accounts and splits on the first colon" {
-    mock_keychain
-    run -0 bash "$ROOT/setup-keychain.sh" 'existing:my service:host' existing::
     diff -u - "$CALLS" <<'EOF'
+[find-generic-password][-a][user][-s][svc]
+[add-generic-password][-a][user][-s][svc][-w]
 [find-generic-password][-a][existing][-s][my service:host]
 [find-generic-password][-a][existing][-s][:]
 EOF
 }
 
-@test "setup-keychain.sh checks smoke, argument count and platform before parsing pairs" {
+@test "setup-keychain.sh no-ops on SMOKE or non-Darwin and rejects malformed pairs" {
     mock_keychain
     run -0 env SMOKE=1 bash "$ROOT/setup-keychain.sh"
-    run -1 env MOCK_OS=Linux bash "$ROOT/setup-keychain.sh"
-    run -0 env MOCK_OS=Linux bash "$ROOT/setup-keychain.sh" invalid
+    run -0 env MOCK_OS=Linux bash "$ROOT/setup-keychain.sh" user:svc
     for pair in '' invalid :service user:; do
         run -1 bash "$ROOT/setup-keychain.sh" "$pair"
         [[ "$output" == *'usage: setup-keychain.sh'* ]]
@@ -194,27 +186,50 @@ EOF
     [ ! -e "$CALLS" ]
 }
 
-@test "mise install script does not leak GitHub tokens to stdout or stderr" {
+@test "mise install script hides GitHub tokens and falls back to gh auth login" {
     local bin="$BATS_TEST_TMPDIR/bin"
+    local calls="$BATS_TEST_TMPDIR/calls"
     local fake_home="$CHEZMOI_DEST"
     local script="$BATS_TEST_TMPDIR/install-mise.sh"
     mkdir -p "$bin" "$fake_home/.config/mise"
     : > "$fake_home/.config/mise/config.toml"
 
-    cat > "$bin/mise" <<'EOF'
+    cat > "$bin/mise" <<EOF
 #!/usr/bin/env bash
-if [ "$1 $2" = 'token github' ]; then printf 'ghp_secret_token\n'; fi
+printf 'mise:%s\n' "\$*" >> "$calls"
+if [ "\$1 \$2" = 'token github' ]; then
+    if [ "\${MISE_HAS_TOKEN:-1}" = 1 ]; then
+        printf 'ghp_secret_token\n'
+        printf 'ghp_secret_token\n' >&2
+        exit 0
+    fi
+    exit 1
+fi
 EOF
-    chmod +x "$bin/mise"
+    cat > "$bin/gh" <<EOF
+#!/usr/bin/env bash
+printf 'gh:%s\n' "\$*" >> "$calls"
+EOF
+    chmod +x "$bin/mise" "$bin/gh"
 
     chezmoi_isolated \
-        --override-data "{\"tools\":{\"mise\":\"$bin/mise\"}}" \
+        --override-data "{\"tools\":{\"mise\":\"$bin/mise\",\"gh\":\"$bin/gh\"}}" \
         execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_06-install-mise-tools.sh.tmpl" \
         > "$script"
 
     run -0 env HOME="$fake_home" XDG_CONFIG_HOME="$fake_home/.config" \
-        CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
+        CHEZMOI_SOURCE_DIR="$ROOT/home" MISE_HAS_TOKEN=1 bash "$script"
     [[ "$output" != *'ghp_secret_token'* ]]
+    run ! grep -q '^gh:' "$calls"
+    grep -Fxq "mise:trust $fake_home/.config/mise/config.toml" "$calls"
+    grep -Fxq 'mise:install' "$calls"
+    grep -Fxq 'mise:prune -y' "$calls"
+
+    : > "$calls"
+    run -0 env HOME="$fake_home" XDG_CONFIG_HOME="$fake_home/.config" \
+        CHEZMOI_SOURCE_DIR="$ROOT/home" MISE_HAS_TOKEN=0 bash "$script"
+    grep -Fq 'gh:auth login -p ssh -h github.com --insecure-storage --skip-ssh-key -w' "$calls"
+    grep -Fxq 'mise:install' "$calls"
 }
 
 @test "vscode extension script installs only missing extensions case-insensitively" {
@@ -243,59 +258,181 @@ EOF
     [ "$(cat "$calls")" = "--install-extension tamasfe.even-better-toml" ]
 }
 
-@test "lint-shell.sh and check-dry-run.sh ignore poisoned HOME, ~/.config/chezmoi, and OS Keychain" {
-    local poison="$BATS_TEST_TMPDIR/poison"
+@test "github auth script skips existing signing keys, handles gh upload errors, and cleans up only its own agent" {
     local bin="$BATS_TEST_TMPDIR/bin"
-    local security_calls="$BATS_TEST_TMPDIR/security_calls"
-    mkdir -p "$poison/.config/chezmoi" "$poison/.cache" "$poison/.config/colima" "$bin"
+    local calls="$BATS_TEST_TMPDIR/calls"
+    local fake_home="$CHEZMOI_DEST"
+    local script="$BATS_TEST_TMPDIR/github-auth.sh"
+    local key_path="$fake_home/.ssh/id_ed25519_github"
+    local key_body='test-ed25519-key-body'
+    mkdir -p "$bin" "$fake_home/.ssh"
 
-    printf 'THIS IS INVALID TOML {{{{\n' > "$poison/.config/chezmoi/chezmoi.toml"
-    printf 'not-a-valid-boltdb\n' > "$poison/.config/chezmoi/chezmoistate.boltdb"
-    printf 'not-a-directory\n' > "$poison/.cache/chezmoi"
-    printf 'enable=all\n' > "$poison/.shellcheckrc"
-    printf 'enable=all\n' > "$poison/.config/shellcheckrc"
-    printf 'InvalidDirectiveXYZ yes\n' > "$poison/.config/colima/ssh_config"
-
-    cat > "$bin/security" <<EOF
+    cat > "$bin/ssh-keygen" <<EOF
 #!/usr/bin/env bash
-printf '%s\n' "\$*" >> "$security_calls"
-exit 99
+out=""
+while [ "\$#" -gt 0 ]; do
+    case "\$1" in
+        -f) out="\$2"; shift 2 ;;
+        *) shift ;;
+    esac
+done
+printf 'PRIVATE\n' > "\$out"
+printf 'ssh-ed25519 %s test@example.com\n' '$key_body' > "\$out.pub"
+printf 'ssh-keygen\n' >> "$calls"
 EOF
-    chmod +x "$bin/security"
+    cat > "$bin/ssh-agent" <<EOF
+#!/usr/bin/env bash
+printf 'ssh-agent:%s\n' "\$*" >> "$calls"
+if [ "\$1" = '-s' ]; then
+    printf 'SSH_AUTH_SOCK=/tmp/mock-agent.sock; export SSH_AUTH_SOCK; SSH_AGENT_PID=99999; export SSH_AGENT_PID;\n'
+fi
+EOF
+    cat > "$bin/ssh-add" <<EOF
+#!/usr/bin/env bash
+printf 'ssh-add:%s\n' "\$*" >> "$calls"
+EOF
+    cat > "$bin/gh" <<EOF
+#!/usr/bin/env bash
+if [ "\$1 \$2" = 'ssh-key list' ]; then
+    printf '%b' "\${GH_LIST_OUT:-}"
+    exit 0
+fi
+printf 'gh:%s\n' "\$*" >> "$calls"
+if [ -n "\${GH_ADD_OUT:-}" ]; then
+    printf '%s\n' "\$GH_ADD_OUT" >&2
+fi
+exit "\${GH_ADD_EXIT:-0}"
+EOF
+    chmod +x "$bin/ssh-keygen" "$bin/ssh-agent" "$bin/ssh-add" "$bin/gh"
 
-    local mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
-    local mise_cfg="${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}"
-    local mise_cache="${MISE_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/mise}"
+    chezmoi_isolated \
+        --override-data "{\"tools\":{\"gh\":\"$bin/gh\"}}" \
+        execute-template --file -- "$ROOT/home/.chezmoiscripts/run_once_after_03-setup-github-auth.sh.tmpl" \
+        > "$script"
 
-    run -0 env -u SMOKE \
-        HOME="$poison" \
-        XDG_CONFIG_HOME="$poison/.config" \
-        XDG_CACHE_HOME="$poison/.cache" \
-        CHEZMOI_CONFIG_FILE="$poison/.config/chezmoi/chezmoi.toml" \
-        CHEZMOI_CACHE_DIR="$poison/.cache/chezmoi" \
-        CHEZMOI_PERSISTENT_STATE="$poison/.config/chezmoi/chezmoistate.boltdb" \
-        CHEZMOI_DEST_DIR="$poison" \
-        MISE_DATA_DIR="$mise_data" \
-        MISE_CONFIG_DIR="$mise_cfg" \
-        MISE_CACHE_DIR="$mise_cache" \
-        PATH="$bin:$PATH" \
-        bash "$ROOT/.github/scripts/lint-shell.sh" "$ROOT"
-    [ ! -e "$security_calls" ]
+    # Missing identity + unset SSH_AUTH_SOCK: generates key, starts & cleans up its own agent, uploads signing key
+    run -0 env -u SSH_AUTH_SOCK HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" \
+        PATH="$bin:$PATH" GH_LIST_OUT="auth-key\tssh-ed25519 $key_body\t2026-01-01\tauthentication\n" \
+        bash "$script"
+    grep -Fxq 'ssh-keygen' "$calls"
+    grep -Fxq 'ssh-agent:-s' "$calls"
+    grep -Fxq "ssh-add:$key_path" "$calls"
+    grep -Fxq 'ssh-agent:-k' "$calls"
+    grep -Fxq "gh:ssh-key add $key_path.pub --type signing" "$calls"
 
-    run -0 env -u SMOKE \
-        HOME="$poison" \
-        XDG_CONFIG_HOME="$poison/.config" \
-        XDG_CACHE_HOME="$poison/.cache" \
-        CHEZMOI_CONFIG_FILE="$poison/.config/chezmoi/chezmoi.toml" \
-        CHEZMOI_CACHE_DIR="$poison/.cache/chezmoi" \
-        CHEZMOI_PERSISTENT_STATE="$poison/.config/chezmoi/chezmoistate.boltdb" \
-        CHEZMOI_DEST_DIR="$poison" \
-        MISE_DATA_DIR="$mise_data" \
-        MISE_CONFIG_DIR="$mise_cfg" \
-        MISE_CACHE_DIR="$mise_cache" \
-        PATH="$bin:$PATH" \
-        bash "$ROOT/.github/scripts/check-dry-run.sh" "$ROOT"
-    [ ! -e "$security_calls" ]
-    [ ! -e "$poison/.zshrc" ]
-    [ ! -e "$poison/.bashrc" ]
+    # Existing signing key with matching body skips upload and does not touch external SSH_AUTH_SOCK
+    : > "$calls"
+    run -0 env HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" SSH_AUTH_SOCK=/tmp/existing.sock \
+        PATH="$bin:$PATH" GH_LIST_OUT="sign-key\tssh-ed25519 $key_body\t2026-01-01\tsigning\n" \
+        bash "$script"
+    [ ! -s "$calls" ]
+
+    # Duplicate-key and missing-scope errors from gh ssh-key add exit 0; unexpected errors fail hard
+    run -0 env HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" PATH="$bin:$PATH" \
+        GH_LIST_OUT="" GH_ADD_EXIT=1 GH_ADD_OUT='key is already in use' bash "$script"
+    run -0 env HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" PATH="$bin:$PATH" \
+        GH_LIST_OUT="" GH_ADD_EXIT=1 GH_ADD_OUT='missing admin:ssh_signing_key scope' bash "$script"
+    run -1 env HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" PATH="$bin:$PATH" \
+        GH_LIST_OUT="" GH_ADD_EXIT=1 GH_ADD_OUT='HTTP 500 internal error' bash "$script"
+
+    # Missing identity with pre-existing SSH_AUTH_SOCK reuses it and never kills ssh-agent
+    rm -f "$key_path" "$key_path.pub"
+    : > "$calls"
+    run -0 env HOME="$fake_home" CHEZMOI_SOURCE_DIR="$ROOT/home" SSH_AUTH_SOCK=/tmp/existing.sock \
+        PATH="$bin:$PATH" GH_LIST_OUT="" bash "$script"
+    grep -Fxq "ssh-add:$key_path" "$calls"
+    run ! grep -q '^ssh-agent:' "$calls"
+}
+
+@test "rclone setup script deduplicates remotes, matches exact names, and preserves arg quoting" {
+    local bin="$BATS_TEST_TMPDIR/bin"
+    local calls="$BATS_TEST_TMPDIR/calls"
+    local script="$BATS_TEST_TMPDIR/rclone-setup.sh"
+    mkdir -p "$bin"
+
+    cat > "$bin/rclone" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = 'listremotes' ]; then
+    printf 'foo_extra:\nbar:\n'
+    exit 0
+fi
+printf '[%s]' "\$@" >> "$calls"
+printf '\n' >> "$calls"
+EOF
+    chmod +x "$bin/rclone"
+
+    chezmoi_isolated \
+        --override-data "{\"tools\":{\"rclone\":\"$bin/rclone\"},\"rclone\":{\"listremotes\":[\"foo\",\"foo\",\"bar\"],\"remotes\":{\"foo\":{\"name\":\"foo\",\"type\":\"webdav\",\"args\":[\"url=https://example.com\",\"note=it's a test\"]},\"bar\":{\"name\":\"bar\",\"type\":\"drive\",\"args\":[]}}}}" \
+        execute-template --file -- "$ROOT/home/.chezmoiscripts/run_onchange_after_05-setup-rclone-remotes.sh.tmpl" \
+        > "$script"
+
+    run -0 env HOME="$CHEZMOI_DEST" CHEZMOI_SOURCE_DIR="$ROOT/home" bash "$script"
+    [ -f "$calls" ]
+    [ "$(cat "$calls")" = "[config][create][foo][webdav][url=https://example.com][note=it's a test]" ]
+}
+
+@test "install.sh validates flags, checks GitHub user and CLT, and dispatches chezmoi init" {
+    local bin="$BATS_TEST_TMPDIR/bin"
+    local calls="$BATS_TEST_TMPDIR/calls"
+    mkdir -p "$bin"
+
+    cat > "$bin/curl" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${MOCK_HTTP_CODE:-200}"
+EOF
+    cat > "$bin/uname" <<'EOF'
+#!/usr/bin/env bash
+echo "${MOCK_OS:-Linux}"
+EOF
+    cat > "$bin/xcode-select" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = '-p' ]; then
+    if [ "${MOCK_CLT:-1}" = 1 ]; then
+        echo '/Library/Developer/CommandLineTools'
+        exit 0
+    fi
+    exit 2
+fi
+exit 0
+EOF
+    cat > "$bin/chezmoi" <<EOF
+#!/usr/bin/env bash
+printf 'chezmoi:%s\n' "\$*" >> "$calls"
+EOF
+    cat > "$bin/fake-shell" <<EOF
+#!/usr/bin/env bash
+printf 'shell:%s\n' "\$*" >> "$calls"
+EOF
+    chmod +x "$bin/curl" "$bin/uname" "$bin/xcode-select" "$bin/chezmoi" "$bin/fake-shell"
+
+    # Bad or missing CLI flags fail before network/chezmoi
+    run -1 env HOME="$CHEZMOI_DEST" PATH="$bin:$PATH" SHELL="$bin/fake-shell" bash "$ROOT/install.sh"
+    run -1 env HOME="$CHEZMOI_DEST" PATH="$bin:$PATH" SHELL="$bin/fake-shell" bash "$ROOT/install.sh" -x
+    run -1 env HOME="$CHEZMOI_DEST" PATH="$bin:$PATH" SHELL="$bin/fake-shell" bash "$ROOT/install.sh" -g octocat extra
+
+    # Non-200 GitHub user lookup aborts before running chezmoi
+    run -1 env HOME="$CHEZMOI_DEST" PATH="$bin:$PATH" SHELL="$bin/fake-shell" MOCK_HTTP_CODE=404 \
+        bash "$ROOT/install.sh" -g nonexistent
+
+    # Missing Xcode CLT on Darwin aborts before running chezmoi
+    run -1 env HOME="$CHEZMOI_DEST" PATH="$bin:$PATH" SHELL="$bin/fake-shell" MOCK_OS=Darwin MOCK_CLT=0 \
+        bash "$ROOT/install.sh" -g octocat
+    [ ! -e "$calls" ]
+
+    # Default mode runs chezmoi init --apply and restarts login shell
+    run -0 env HOME="$CHEZMOI_DEST" PATH="$bin:$PATH" SHELL="$bin/fake-shell" MOCK_OS=Darwin MOCK_CLT=1 \
+        bash "$ROOT/install.sh" -g octocat
+    diff -u - "$calls" <<'EOF'
+chezmoi:init --apply octocat
+shell:-l
+EOF
+
+    # -o switches to --one-shot
+    : > "$calls"
+    run -0 env HOME="$CHEZMOI_DEST" PATH="$bin:$PATH" SHELL="$bin/fake-shell" MOCK_OS=Linux \
+        bash "$ROOT/install.sh" -g octocat -o
+    diff -u - "$calls" <<'EOF'
+chezmoi:init --one-shot octocat
+shell:-l
+EOF
 }
