@@ -13,7 +13,7 @@ tmp_cache="$tmp_dir/cache"
 tmp_state="$tmp_dir/chezmoistate.boltdb"
 tmp_dest="$tmp_dir/home"
 mkdir -p "$tmp_dest"
-: > "$tmp_init_cfg"
+: >"$tmp_init_cfg"
 
 json_dest="${tmp_dest//\\/\\\\}"
 json_dest="${json_dest//\"/\\\"}"
@@ -28,7 +28,7 @@ chezmoi_args=(
 
 SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_init_cfg" \
   execute-template --init --file -- home/.chezmoi.toml.tmpl \
-  > "$tmp_cfg"
+  >"$tmp_cfg"
 
 SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_cfg" \
   --exclude=externals \

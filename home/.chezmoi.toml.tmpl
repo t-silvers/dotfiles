@@ -56,5 +56,5 @@
 [hooks]
 
 [hooks.read-source-state.pre]
-    script = {{ joinPath .chezmoi.workingTree "setup-keychain.sh" | quote }}
+    script = {{ joinPath (dir .chezmoi.sourceDir) "setup-keychain.sh" | quote }}
     args = ["silvers:mpiib", "thosi:mpcdf"]
