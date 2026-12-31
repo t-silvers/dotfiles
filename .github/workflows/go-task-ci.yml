@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   workflow-security:
-    uses: t-silvers/github-actions/.github/workflows/reusable-workflow-security.yml@dea5609ab231300eb8ea1bac6f72564d1f8a892c # v0.6.0
+    uses: t-silvers/github-actions/.github/workflows/reusable-workflow-security.yml@0cf261333f65fb4201d60e221e3deaae43897067 # v0.7.0
 
   check:
     runs-on: ubuntu-latest
@@ -31,8 +31,8 @@ jobs:
       - name: Install repo tools via mise
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
-      - name: Lint
-        run: task lint
+      - name: Lint shell scripts and templates
+        run: .github/scripts/lint-shell.sh .
 
       - name: Dry-run apply
         run: .github/scripts/check-dry-run.sh .

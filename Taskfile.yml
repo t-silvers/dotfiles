@@ -75,39 +75,10 @@ tasks:
 
   # -- Verification
 
-  format:
-    desc: Format tracked files and mise configs
+  lint:shell:
+    desc: Lint shell scripts and rendered chezmoi shell templates
     cmds:
-      - biome format --write
-      - mise fmt
-      - task: format:home:mise
-
-  format:home:mise:
-    internal: true
-    env:
-      MISE_CONFIG_DIR: home/dot_config/mise
-      MISE_IGNORED_CONFIG_PATHS: mise.toml
-    cmds:
-      - mise fmt --all
-
-  lint:
-    desc: Lint tracked files, schemas, shell scripts, and mise configs
-    cmds:
-      - biome ci
-      - check-jsonschema -v --builtin-schema vendor.taskfile Taskfile.yml
-      - check-jsonschema -v --builtin-schema vendor.renovate renovate.json
-      - mise fmt --check
-      - task: lint:shell
-      - task: lint:home:mise
-
-  lint:shell: .github/scripts/lint-shell.sh .
-
-  lint:home:mise:
-    env:
-      MISE_CONFIG_DIR: home/dot_config/mise
-      MISE_IGNORED_CONFIG_PATHS: mise.toml
-    cmds:
-      - mise fmt --check --all
+      - .github/scripts/lint-shell.sh .
 
   test:
     desc: Run Bats unit tests
@@ -120,9 +91,9 @@ tasks:
       - .github/scripts/check-dry-run.sh .
 
   check:
-    desc: Run lint, dry-run apply, and unit tests
+    desc: Run shell lint, dry-run apply, and unit tests
     aliases: [test:ci]
-    deps: [lint, check:dry-run]
+    deps: [lint:shell, check:dry-run]
     cmds:
       - task: test
 

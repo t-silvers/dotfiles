@@ -24,7 +24,7 @@ tmp_cache="$tmp_dir/cache"
 tmp_state="$tmp_dir/chezmoistate.boltdb"
 tmp_dest="$tmp_dir/home"
 mkdir -p "$tmp_dest"
-: > "$tmp_init_cfg"
+: >"$tmp_init_cfg"
 
 chezmoi_args=(
   --source .
@@ -36,18 +36,18 @@ chezmoi_args=(
 
 SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_init_cfg" \
   execute-template --init --file -- home/.chezmoi.toml.tmpl \
-  > "$tmp_cfg"
+  >"$tmp_cfg"
 
 for tmpl in home/.chezmoiscripts/run_*.tmpl home/dot_bash{_profile,rc}.tmpl; do
   echo "ShellCheck: $tmpl"
   SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_cfg" \
-    execute-template --file -- "$tmpl" \
-    | shellcheck --norc -s bash -
+    execute-template --file -- "$tmpl" |
+    shellcheck --norc -s bash -
 done
 
 for tmpl in home/dot_{zshenv,zprofile,zshrc,zlogout}.tmpl; do
   echo "zsh -n: $tmpl"
   SMOKE=1 chezmoi "${chezmoi_args[@]}" --config "$tmp_cfg" \
-    execute-template --file -- "$tmpl" \
-    | zsh -f -n
+    execute-template --file -- "$tmpl" |
+    zsh -f -n
 done
